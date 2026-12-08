@@ -14,6 +14,8 @@ export interface ConfigRow {
   readonly segments: number;
   readonly totalSupply: bigint;
   readonly tokenDecimals: number;
+  /** Native ETH paid with the creation transaction. */
+  readonly poolCreationFee: bigint;
   readonly migrationQuoteThreshold: bigint;
   readonly migrationBaseThreshold: bigint;
   readonly cliffFeeBps: number;
@@ -37,6 +39,7 @@ export function toRow(entry: ConfigEntry): ConfigRow {
     segments: entry.segments.length,
     totalSupply: entry.config.totalSupply,
     tokenDecimals: Number(entry.config.tokenDecimals),
+    poolCreationFee: entry.config.poolCreationFee,
     migrationQuoteThreshold: entry.config.migrationQuoteThreshold,
     migrationBaseThreshold: entry.config.migrationBaseThreshold,
     cliffFeeBps: Number(entry.config.cliffFeeBps),
