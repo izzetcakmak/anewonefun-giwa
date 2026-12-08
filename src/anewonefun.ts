@@ -19,6 +19,8 @@ export const ANEWONEFUN_POLICY = {
   owner: "0xD4F1254C803662c46D9c21f80F4F3c15FF57e2c9",
   createdTx: "0x63aec08656ff744b5fc43337cbf5b8c2111a58ac16c28716f80d549d0ec8560e",
   createdBlock: 43409543n,
+  /** Every curve on this policy opens at this Q64.64 sqrt price (the registered startSqrtPrice). */
+  startSqrtPrice: 2608763565087129600n,
 } as const;
 
 /** The team's test wallet on GIWA Sepolia. It holds test ETH for the graduation run. */
