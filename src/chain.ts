@@ -28,28 +28,51 @@ export const giwaSepolia = defineChain({
 export const explorerUrl = deployment.chain.blockExplorerUrl ?? "";
 
 /**
- * Serialize reads on the shared public RPC. The SDK fires many calls through Promise.all, and the
+ * Pace reads on the shared public RPC. The SDK fires many calls through Promise.all, and the
  * public endpoint counts each JSON-RPC method, so batching alone does not prevent rate limits.
- * Nothing here retries or writes.
+ * At most `concurrency` requests are in flight and starts are at least `intervalMs` apart, which
+ * caps the rate without paying the endpoint's ~0.4 s latency once per call in series.
+ *
+ * This transport only carries reads; signing goes through the wallet. A read that fails with a
+ * transient HTTP status (429, 5xx, timeout) is tried once more, which viem never does for a
+ * contract revert. Writes are never retried anywhere in the app.
  */
-export function pacedHttp(url?: string, intervalMs = 600): Transport {
-  let tail: Promise<unknown> = Promise.resolve();
+export function pacedHttp(url?: string, intervalMs = 120, concurrency = 4): Transport {
+  let inFlight = 0;
   let nextStart = 0;
+  const waiting: Array<() => void> = [];
+  const pump = (): void => {
+    while (inFlight < concurrency && waiting.length > 0) {
+      const wait = Math.max(0, nextStart - Date.now());
+      if (wait > 0) {
+        setTimeout(pump, wait);
+        return;
+      }
+      nextStart = Date.now() + intervalMs;
+      inFlight += 1;
+      waiting.shift()?.();
+    }
+  };
+  const slot = (): Promise<void> =>
+    new Promise((resolve) => {
+      waiting.push(resolve);
+      pump();
+    });
+  const release = (): void => {
+    inFlight -= 1;
+    pump();
+  };
   return (parameters) => {
-    const base = http(url, { retryCount: 0 })(parameters);
+    const base = http(url, { retryCount: 1, retryDelay: 600 })(parameters);
     return custom(
       {
-        request: (args) => {
-          const result = tail.then(async () => {
-            await new Promise((resolve) => setTimeout(resolve, Math.max(0, nextStart - Date.now())));
-            try {
-              return await base.request(args);
-            } finally {
-              nextStart = Date.now() + intervalMs;
-            }
-          });
-          tail = result.catch(() => undefined);
-          return result;
+        request: async (args) => {
+          await slot();
+          try {
+            return await base.request(args);
+          } finally {
+            release();
+          }
         },
       },
       { retryCount: 0 },
@@ -57,8 +80,11 @@ export function pacedHttp(url?: string, intervalMs = 600): Transport {
   };
 }
 
+/** One pacing gate for the whole page, so every panel's reads share the same budget. */
+const sharedTransport = pacedHttp();
+
 /** A read client that proves the RPC is really on the expected chain before anything is trusted. */
-export async function reader(transport: Transport = pacedHttp()): Promise<PublicClient> {
+export async function reader(transport: Transport = sharedTransport): Promise<PublicClient> {
   const client: PublicClient = createPublicClient({ chain: giwaSepolia, transport });
   // client.chain is only configuration; ask the node which chain it is on.
   const actual = await client.getChainId();
