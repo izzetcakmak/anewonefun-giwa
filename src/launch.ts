@@ -1,5 +1,6 @@
 import type { Hex } from "viem";
 import { buildCreateAmmoraV4Launch } from "@ammora-protocol/sdk";
+import { isAnewOneFunPolicy, isOperator } from "./anewonefun";
 import { launch } from "./chain";
 import type { ConfigRow } from "./configs";
 
@@ -11,12 +12,16 @@ export interface LaunchInput {
 
 /**
  * "live"  - the policy is qualified; a wallet may be asked to sign.
+ * "test"  - the AnewOneFun policy before qualification, planned for an operator wallet only, to
+ *           take it through graduation once.
  * "demo"  - the policy is not qualified; the plan is shown for review but signing stays off.
  */
-export type PlanMode = "live" | "demo";
+export type PlanMode = "live" | "test" | "demo";
 
 export interface LaunchPlan {
   readonly mode: PlanMode;
+  /** For "test" plans: the operator wallet the plan was made for. Only that wallet may sign it. */
+  readonly operator?: string;
   readonly to: string;
   readonly configId: bigint;
   readonly configHash: string;
@@ -57,9 +62,10 @@ export function validateInput(input: LaunchInput): readonly string[] {
  *
  * Nothing here signs or sends. A blocked policy never produces a plan, so a stale draft or an
  * imported Config id cannot get around the picker. An unqualified policy produces a "demo" plan so
- * people can review exactly what would be sent, but the UI must not offer to sign it.
+ * people can review exactly what would be sent, but the UI must not offer to sign it. The one
+ * exception is an operator wallet on the exact AnewOneFun policy, which gets a "test" plan.
  */
-export function planLaunch(input: LaunchInput, config: ConfigRow): PlanResult {
+export function planLaunch(input: LaunchInput, config: ConfigRow, account?: string): PlanResult {
   const errors = [...validateInput(input)];
 
   if (config.verdict.status === "blocked") {
@@ -78,14 +84,20 @@ export function planLaunch(input: LaunchInput, config: ConfigRow): PlanResult {
   );
 
   const live = config.verdict.status === "qualified";
-  const notes = live
-    ? [`Policy qualified: ${config.verdict.status === "qualified" ? config.verdict.evidence : ""}`]
-    : [config.verdict.status === "unqualified" ? config.verdict.reason : "", "Signing is off until this policy is qualified."].filter(Boolean);
+  const test = !live && config.verdict.status === "unqualified" && isOperator(account) && isAnewOneFunPolicy(config.identity);
+  const mode: PlanMode = live ? "live" : test ? "test" : "demo";
+  const notes =
+    mode === "live"
+      ? [`Policy qualified: ${config.verdict.status === "qualified" ? config.verdict.evidence : ""}`]
+      : mode === "test"
+        ? ["Operator test launch on the AnewOneFun policy. It takes the policy through graduation once before it is offered to everyone."]
+        : [config.verdict.status === "unqualified" ? config.verdict.reason : "", "Signing is off until this policy is qualified."].filter(Boolean);
 
   return {
     ok: true,
     plan: {
-      mode: live ? "live" : "demo",
+      mode,
+      ...(mode === "test" && account ? { operator: account } : {}),
       to: launch.factory,
       configId: config.id,
       configHash: config.hash,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ANEWONEFUN_POLICY, TEST_WALLET } from "../src/anewonefun";
 import { launch } from "../src/chain";
 import type { ConfigRow } from "../src/configs";
 import { planLaunch, validateInput, type LaunchInput } from "../src/launch";
@@ -89,6 +90,56 @@ describe("launch plan", () => {
   it("refuses bad input before building calldata", () => {
     const result = planLaunch({ ...GOOD, symbol: "" }, row({ verdict: QUALIFIED }));
     expect(result.ok).toBe(false);
+  });
+
+  describe("operator test launch", () => {
+    const OURS = row({
+      id: ANEWONEFUN_POLICY.configId,
+      hash: ANEWONEFUN_POLICY.configHash,
+      identity: { chainId: 91342, registry: launch.configRegistry, configId: ANEWONEFUN_POLICY.configId, configHash: ANEWONEFUN_POLICY.configHash },
+      verdict: UNQUALIFIED,
+    });
+    const STRANGER = "0x1111111111111111111111111111111111111111";
+
+    it("gives an operator a test plan on the exact AnewOneFun policy", () => {
+      for (const operator of [TEST_WALLET, ANEWONEFUN_POLICY.owner, TEST_WALLET.toLowerCase()]) {
+        const result = planLaunch(GOOD, OURS, operator);
+        expect(result.ok && result.plan.mode).toBe("test");
+        expect(result.ok && result.plan.operator).toBe(operator);
+      }
+    });
+
+    it("keeps everyone else on demo", () => {
+      const stranger = planLaunch(GOOD, OURS, STRANGER);
+      expect(stranger.ok && stranger.plan.mode).toBe("demo");
+      const noWallet = planLaunch(GOOD, OURS);
+      expect(noWallet.ok && noWallet.plan.mode).toBe("demo");
+      expect(noWallet.ok && noWallet.plan.operator).toBeUndefined();
+    });
+
+    it("does not open other policies to operators", () => {
+      const other = planLaunch(GOOD, row({ verdict: UNQUALIFIED }), TEST_WALLET);
+      expect(other.ok && other.plan.mode).toBe("demo");
+      // Same id but a different hash is a different policy.
+      const lookalike = row({
+        id: ANEWONEFUN_POLICY.configId,
+        identity: { chainId: 91342, registry: launch.configRegistry, configId: ANEWONEFUN_POLICY.configId, configHash: "0x" + "ab".repeat(32) },
+        verdict: UNQUALIFIED,
+      });
+      const result = planLaunch(GOOD, lookalike, TEST_WALLET);
+      expect(result.ok && result.plan.mode).toBe("demo");
+    });
+
+    it("never turns a blocked or disabled policy into a test plan", () => {
+      expect(planLaunch(GOOD, { ...OURS, verdict: BLOCKED }, TEST_WALLET).ok).toBe(false);
+      expect(planLaunch(GOOD, { ...OURS, enabled: false }, TEST_WALLET).ok).toBe(false);
+    });
+
+    it("stays live, not test, once the policy is qualified", () => {
+      const result = planLaunch(GOOD, { ...OURS, verdict: QUALIFIED }, TEST_WALLET);
+      expect(result.ok && result.plan.mode).toBe("live");
+      expect(result.ok && result.plan.operator).toBeUndefined();
+    });
   });
 
   it("binds the plan to the config id and hash it was built from", () => {

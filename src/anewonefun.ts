@@ -21,6 +21,32 @@ export const ANEWONEFUN_POLICY = {
   createdBlock: 43409543n,
 } as const;
 
+/** The team's test wallet on GIWA Sepolia. It holds test ETH for the graduation run. */
+export const TEST_WALLET = "0x9b03cC56924a690D849309C8530d6dAcCbCDC3f4";
+
+/**
+ * Wallets that may run a test launch on the AnewOneFun policy before it is qualified. The factory
+ * itself is permissionless; this gate is the app's own, so the public form never offers signing on
+ * a policy that has not been taken through graduation yet.
+ */
+export const OPERATORS: readonly string[] = [ANEWONEFUN_POLICY.owner, TEST_WALLET];
+
+const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+
+export function isOperator(account: string | undefined): boolean {
+  return Boolean(account) && OPERATORS.some((operator) => same(operator, account ?? ""));
+}
+
+/** True only for the exact AnewOneFun policy: same chain, registry, id and hash. */
+export function isAnewOneFunPolicy(identity: { chainId: number; registry: string; configId: bigint; configHash: string }): boolean {
+  return (
+    identity.chainId === ANEWONEFUN_POLICY.chainId &&
+    same(identity.registry, ANEWONEFUN_POLICY.registry) &&
+    identity.configId === ANEWONEFUN_POLICY.configId &&
+    same(identity.configHash, ANEWONEFUN_POLICY.configHash)
+  );
+}
+
 export const POLICY_DEFAULTS = {
   /** Whole tokens sold on the curve; the graduation pool reserve is added on top. */
   saleTokens: "1000000000",
