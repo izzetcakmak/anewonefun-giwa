@@ -31,6 +31,25 @@ its graduation pool, so migration reverts. This app treats that as a hard rule:
 
 Source: <https://docs.ammora.org/ai/launchpad-graduation-safety.md>
 
+## AnewOneFun's own policy
+
+Created once from the operator panel (`/#operator`) with the owner's browser wallet; no key is
+stored anywhere in this project.
+
+| Setting | Value |
+| --- | --- |
+| Template | GIWA Sepolia Config #12 (concentrated, reserved graduation inventory) |
+| Sold on the curve | 1,000,000,000 tokens (9 decimals) |
+| Reserved for the graduation pool | ~10,204,082 tokens (derived, never zero) |
+| Graduates at | 1 WETH |
+| Trading fee on the curve | 1.5% |
+| Non-protocol fee split | creator 70% · AnewOneFun 30% |
+| Revenue wallet | partner fees, partner LP and leftover tokens |
+| Config owner | the wallet that signs the creation |
+
+The plan reproduces the official `launch:fee-config` + `launch:config-json preview` reviewHash
+(`0x02812509…961c`) byte for byte, and the creation call passes an on-chain simulation.
+
 ## Layout
 
 | Path | Purpose |
@@ -44,7 +63,8 @@ Source: <https://docs.ammora.org/ai/launchpad-graduation-safety.md>
 
 ## Status
 
-Done: live registry reads, policy gate, unsigned launch plan preview, tests.
+Done: live registry reads, policy gate, unsigned launch plan preview, own-policy authoring with
+wallet signing (operator panel), tests.
 
-Next: create and qualify our own policy on GIWA Sepolia, wallet connection and signing for qualified
-policies, buy/sell with SDK quotes, and the graduation view.
+Next: create the policy on chain, qualify it with a test launch through graduation, then buy/sell
+with SDK quotes (including ETH → WETH wrapping) and the graduation view.
