@@ -53,8 +53,8 @@ section.panel { margin-top: 28px; border: 1px solid var(--line); border-radius: 
 section.panel h2 { margin: 0 0 4px; font-size: 20px; letter-spacing: -0.01em; }
 section.panel .sub { margin: 0 0 18px; color: var(--mute); font-size: 14px; }
 
-form.launch { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-form.launch .full { grid-column: 1 / -1; }
+.launch { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.launch .full { grid-column: 1 / -1; }
 label { display: grid; gap: 6px; font-size: 13px; color: var(--mute); }
 input, select, textarea { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line2); background: rgba(0, 0, 0, 0.35); color: var(--ink); font: inherit; }
 input:focus, select:focus { outline: 2px solid rgba(var(--mint-rgb), 0.6); outline-offset: 1px; }
@@ -94,6 +94,6 @@ tr.blocked td { opacity: 0.8; }
 footer { border-top: 1px solid var(--line); padding: 26px 0 40px; color: var(--faint); font-size: 13px; }
 
 @media (max-width: 640px) {
-  form.launch { grid-template-columns: 1fr; }
+  .launch { grid-template-columns: 1fr; }
   .hero { padding-top: 40px; }
 }

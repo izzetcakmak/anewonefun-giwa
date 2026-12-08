@@ -3,30 +3,8 @@ import { formatEther } from "viem";
 import { addressUrl, deployment, launch, reader } from "./chain";
 import { loadConfigs, type ConfigRow } from "./configs";
 import { planLaunch, type LaunchPlan } from "./launch";
-
-/** Tiny DOM builder. Everything from the chain or the user goes in as text, never as HTML. */
-type Child = Node | string | null | undefined | false;
-function h<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  props: Record<string, string | boolean | undefined> = {},
-  ...children: Child[]
-): HTMLElementTagNameMap[K] {
-  const el = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (value === undefined || value === false) continue;
-    if (key === "class") el.className = String(value);
-    else if (value === true) el.setAttribute(key, "");
-    else el.setAttribute(key, String(value));
-  }
-  for (const child of children) {
-    if (child === null || child === undefined || child === false) continue;
-    el.append(typeof child === "string" ? document.createTextNode(child) : child);
-  }
-  return el;
-}
-
-const short = (hex: string, lead = 8, tail = 6): string => (hex.length > lead + tail + 2 ? `${hex.slice(0, lead)}…${hex.slice(-tail)}` : hex);
-const badge = (kind: string, text: string): HTMLElement => h("span", { class: `badge ${kind}` }, text);
+import { badge, fmtUnits, h, short } from "./dom";
+import { mountOperator } from "./operator";
 
 const BRAND = "AnewOneFun";
 const rows = new Map<bigint, ConfigRow>();
@@ -63,6 +41,9 @@ const table = h(
 );
 const tableStatus = h("p", { class: "status", role: "status" }, "Reading the newest policies from the Ammora registry…");
 
+const operatorPanel = h("section", { class: "panel operator", id: "operator", "aria-labelledby": "op-h" });
+mountOperator(operatorPanel);
+
 const app = document.getElementById("app");
 if (!app) throw new Error("missing #app");
 app.append(
@@ -98,6 +79,7 @@ app.append(
         h("div", { class: "tablewrap" }, table),
         tableStatus,
       ),
+      operatorPanel,
     ),
   ),
   h(
@@ -117,14 +99,6 @@ app.append(
 );
 
 // ---- policies -------------------------------------------------------------------------------
-
-const fmtUnits = (value: bigint, decimals: number, digits = 4): string => {
-  const base = 10n ** BigInt(decimals);
-  const whole = value / base;
-  const frac = ((value % base) * 10n ** BigInt(digits)) / base;
-  const grouped = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return frac === 0n ? grouped : `${grouped}.${frac.toString().padStart(digits, "0").replace(/0+$/, "")}`;
-};
 
 function verdictBadge(row: ConfigRow): HTMLElement {
   if (!row.enabled && row.verdict.status !== "blocked") return badge("disabled", "disabled");
