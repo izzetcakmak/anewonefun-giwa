@@ -93,6 +93,14 @@ that, only the operator wallets (the owner and the team test wallet) got a "test
 A fixed bar at the bottom of the token page shows the step in progress (re-check, simulate, wallet,
 confirmations); every step and failure also stays in the session log. `#/docs` is the in-app guide.
 
+## Market
+
+`#/market` lists every AnewOneFun launch: trending (by 24h volume), newest, top market cap,
+graduating, graduated, and a watchlist kept in the browser. Each launch's curve and token are read
+in one Multicall3 call at a confirmed block; the 24h numbers come from the curve's `Swap` events
+over the last 86,400 blocks (one-second blocks), cached locally so a return visit scans only the
+new blocks. The page refreshes every 30 seconds while it is visible.
+
 ## Token images
 
 The launch form takes the image straight from the device. It is checked by its first bytes
@@ -116,6 +124,8 @@ involved. Walrus Testnet can reset, so images are not guaranteed to outlive it.
 | `src/launches.ts` | AnewOneFun launches from `LaunchCreated`, in 9,000-block windows |
 | `src/token-page.ts` | The token page |
 | `src/qualify.ts` | Graduation evidence check and the `qualified.ts` entry it supports |
+| `src/market.ts` | Market reads: per-launch snapshots, 24h swaps and their cache, sorting, watchlist |
+| `src/market-page.ts` | The market page at `#/market` |
 | `src/docs.ts` | The in-app guide at `#/docs` |
 | `src/main.ts` | Home, launch form, header and routing (all chain and user text is inserted as text) |
 
