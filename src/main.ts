@@ -9,6 +9,7 @@ import { planLaunch, type LaunchPlan } from "./launch";
 import { findPolicyLaunches, type LaunchRecord } from "./launches";
 import { badge, errorText, fmtUnits, h, short } from "./dom";
 import { mountDocs } from "./docs";
+import { mountMarketPage } from "./market-page";
 import { mountOperator } from "./operator";
 import { connectWallet, getWallet, subscribeWallet } from "./session";
 import { curveFromHash, mountTokenPage } from "./token-page";
@@ -37,7 +38,9 @@ const errorBox = h("div", { class: "errors", role: "alert", hidden: true });
 const planBox = h("div", { class: "plan", "aria-live": "polite", hidden: true });
 const walletButton = h("button", { type: "button", class: "chip wallet" }, "Connect wallet");
 const DOCS_HASH = "#/docs";
+const MARKET_HASH = "#/market";
 const docsLink = h("a", { class: "chip docs", href: DOCS_HASH }, "Docs");
+const marketLink = h("a", { class: "chip docs", href: MARKET_HASH }, "Market");
 
 const resetPlan = (): void => {
   if (creating) return;
@@ -84,7 +87,7 @@ const home = h(
     h("p", {}, `${BRAND} is a token launchpad on GIWA Sepolia, built on the Ammora SDK. Name your token, review the exact transaction, trade it on its curve and watch it graduate to a pool.`),
     h("p", { class: "notice" }, "Testnet only. Test ETH and test tokens carry no value. Nothing here is financial advice."),
   ),
-  h("section", { class: "panel", "aria-labelledby": "launches-h" }, h("h2", { id: "launches-h" }, "Launches"), h("p", { class: "sub" }, `Tokens launched on the ${BRAND} policy #${ANEWONEFUN_POLICY.configId}.`), launchList, launchStatus),
+  h("section", { class: "panel", "aria-labelledby": "launches-h" }, h("h2", { id: "launches-h" }, "Launches"), h("p", { class: "sub" }, `Tokens launched on the ${BRAND} policy #${ANEWONEFUN_POLICY.configId}. `, h("a", { href: MARKET_HASH }, "Open the market →")), launchList, launchStatus),
   h("section", { class: "panel", "aria-labelledby": "launch-h" }, h("h2", { id: "launch-h" }, "Launch a token"), h("p", { class: "sub" }, "Review first, sign last."), form, formStatus, errorBox, planBox),
   h(
     "section",
@@ -99,6 +102,7 @@ const home = h(
 const tokenView = h("div", { class: "wrap", hidden: true });
 const docsView = h("div", { class: "wrap", hidden: true });
 mountDocs(docsView);
+const marketView = h("div", { class: "wrap", hidden: true });
 
 const app = document.getElementById("app");
 if (!app) throw new Error("missing #app");
@@ -118,13 +122,14 @@ app.append(
       h(
         "div",
         { class: "barright" },
+        marketLink,
         docsLink,
         h("span", { class: "chip testnet" }, `${deployment.chain.name} · testnet`),
         walletButton,
       ),
     ),
   ),
-  h("main", { id: "main" }, home, tokenView, docsView),
+  h("main", { id: "main" }, home, marketView, tokenView, docsView),
   h(
     "footer",
     {},
@@ -382,32 +387,35 @@ createButton.addEventListener("click", async () => {
 
 // ---- routing --------------------------------------------------------------------------------
 
-let unmountToken: (() => void) | undefined;
+let unmountView: (() => void) | undefined;
 let homeLoaded = false;
+
+function markCurrent(link: HTMLElement, current: boolean): void {
+  link.classList.toggle("on", current);
+  if (current) link.setAttribute("aria-current", "page");
+  else link.removeAttribute("aria-current");
+}
 
 /** Home reads start only when home is shown, so a token page does not queue behind them. */
 function route(): void {
-  unmountToken?.();
-  unmountToken = undefined;
+  unmountView?.();
+  unmountView = undefined;
   const curve = curveFromHash(location.hash);
   const docs = location.hash === DOCS_HASH;
+  const market = location.hash === MARKET_HASH;
   docsView.hidden = !docs;
-  docsLink.classList.toggle("on", docs);
-  if (docs) docsLink.setAttribute("aria-current", "page");
-  else docsLink.removeAttribute("aria-current");
-  if (curve || docs) {
-    home.hidden = true;
-  }
+  markCurrent(docsLink, docs);
+  markCurrent(marketLink, market);
+  home.hidden = Boolean(curve || docs || market);
+  tokenView.hidden = !curve;
+  marketView.hidden = !market;
+  if (!curve) tokenView.replaceChildren();
+  if (!market) marketView.replaceChildren();
   if (curve) {
-    tokenView.hidden = false;
-    unmountToken = mountTokenPage(tokenView, curve);
-  } else if (docs) {
-    tokenView.hidden = true;
-    tokenView.replaceChildren();
-  } else {
-    tokenView.hidden = true;
-    tokenView.replaceChildren();
-    home.hidden = false;
+    unmountView = mountTokenPage(tokenView, curve);
+  } else if (market) {
+    unmountView = mountMarketPage(marketView);
+  } else if (!docs) {
     if (!homeLoaded) {
       homeLoaded = true;
       // Launches sit at the top and need few reads, so they go first in the shared queue.
