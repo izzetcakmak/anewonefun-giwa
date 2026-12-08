@@ -63,6 +63,26 @@ export function spotPriceScaled(sqrtPrice: bigint, baseDecimals: number): bigint
   return (sqrtPrice * sqrtPrice * 10n ** BigInt(baseDecimals) * 10n ** 18n) >> 128n;
 }
 
+const ceilDiv = (a: bigint, b: bigint): bigint => (a + b - 1n) / b;
+
+/**
+ * A buy input that is sure to reach the end of the curve: the quote still to raise, grossed up for
+ * the current trading fee, plus a margin, rounded up to `step`. Overshooting is safe because the
+ * final buy consumes only what the curve can fill and returns the rest in the same transaction.
+ */
+export function graduationBuyInput(
+  state: { readonly migrationQuoteThreshold: bigint; readonly quoteReserve: bigint; readonly currentFeeBps: number },
+  marginBps = 300,
+  step = 10n ** 14n,
+): bigint {
+  if (state.quoteReserve >= state.migrationQuoteThreshold) return 0n;
+  const left = state.migrationQuoteThreshold - state.quoteReserve;
+  const fee = BigInt(Math.min(Math.max(state.currentFeeBps, 0), 9_999));
+  const gross = ceilDiv(left * 10_000n, 10_000n - fee);
+  const padded = ceilDiv(gross * BigInt(10_000 + marginBps), 10_000n);
+  return ceilDiv(padded, step) * step;
+}
+
 export type Side = "buy" | "sell";
 
 export type FillVerdict =

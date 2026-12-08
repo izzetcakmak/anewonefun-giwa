@@ -7,6 +7,7 @@ import {
   CURVE_STATUS,
   encodeSwap,
   fillVerdict,
+  graduationBuyInput,
   minimumOut,
   spotPriceScaled,
   statusLabel,
@@ -72,6 +73,27 @@ describe("swap calldata", () => {
     const decoded = decodeFunctionData({ abi: ammoraLaunchPoolV4Abi, data });
     expect(decoded.functionName).toBe("swapExactInput");
     expect(decoded.args).toEqual([10n ** 16n, 123n, false, true, recipient, 1_700_000_000n]);
+  });
+});
+
+describe("graduation buy input", () => {
+  const WETH = 10n ** 18n;
+
+  it("grosses up the remaining quote for the fee and a margin, rounded up", () => {
+    // 0.98 WETH left at 1.5% fee: 0.98 / 0.985 = 0.99492..., +3% = 1.02477..., up to 1.0248.
+    const input = graduationBuyInput({ migrationQuoteThreshold: WETH, quoteReserve: 2n * 10n ** 16n, currentFeeBps: 150 });
+    expect(input).toBe(1_024_800_000_000_000_000n);
+    // Never less than what the curve needs after the fee.
+    expect((input * 9_850n) / 10_000n).toBeGreaterThan(WETH - 2n * 10n ** 16n);
+  });
+
+  it("is zero once the threshold is reached", () => {
+    expect(graduationBuyInput({ migrationQuoteThreshold: WETH, quoteReserve: WETH, currentFeeBps: 150 })).toBe(0n);
+    expect(graduationBuyInput({ migrationQuoteThreshold: WETH, quoteReserve: WETH + 1n, currentFeeBps: 150 })).toBe(0n);
+  });
+
+  it("rounds a tiny remainder up to one step", () => {
+    expect(graduationBuyInput({ migrationQuoteThreshold: WETH, quoteReserve: WETH - 1n, currentFeeBps: 0 })).toBe(10n ** 14n);
   });
 });
 
