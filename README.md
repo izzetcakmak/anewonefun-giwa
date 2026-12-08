@@ -110,6 +110,7 @@ involved. Walrus Testnet can reset, so images are not guaranteed to outlive it.
 | `src/tx.ts` | The one send path: pending check, simulate, sign once, confirm |
 | `src/launches.ts` | AnewOneFun launches from `LaunchCreated`, in 9,000-block windows |
 | `src/token-page.ts` | The token page |
+| `src/qualify.ts` | Graduation evidence check and the `qualified.ts` entry it supports |
 | `src/main.ts` | Home, launch form and routing (all chain and user text is inserted as text) |
 
 ## Status
@@ -118,5 +119,13 @@ Done: live registry reads, policy gate, own policy (Config #177) created and ver
 Walrus token images, operator test launch, buy/sell with ETH → WETH, final-buy handling,
 graduation, launches list, unit tests and a fork end-to-end test.
 
-Next: take a real launch on Config #177 through graduation on GIWA Sepolia and record it in
-`src/qualified.ts`; then the public form signs on it too.
+Next: take a real launch on Config #177 through graduation on GIWA Sepolia, then check it and
+print the `src/qualified.ts` entry from the on-chain evidence:
+
+```bash
+QUALIFY_CURVE=0x... npx vitest run tests/live-qualify.test.ts
+```
+
+The check needs the curve migrated, exactly one `LaunchCreated` on the exact policy hash and one
+`MigratedV4`, both receipts successful and canonical, and a pool with code that matches the
+curve's own state. Once the entry is in `src/qualified.ts`, the public form signs on the policy.
