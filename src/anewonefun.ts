@@ -8,8 +8,8 @@ export const REVENUE_WALLET = "0xD4F1254C803662c46D9c21f80F4F3c15FF57e2c9";
 
 /**
  * AnewOneFun's policy as created on GIWA Sepolia from the operator panel. The owner wallet both
- * signed it and receives the revenue roles. Not yet qualified: that needs a test launch through
- * graduation (see qualified.ts).
+ * signed it and receives the revenue roles. Qualified by the Noah Coin graduation (see
+ * qualified.ts).
  */
 export const ANEWONEFUN_POLICY = {
   chainId: 91342,

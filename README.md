@@ -62,7 +62,9 @@ The planner reproduces the official `launch:fee-config` + `launch:config-json pr
 byte for byte. The policy is live as **Config #177** (hash `0x50cca151…3601`, created in
 [`0x63aec086…560e`](https://sepolia-explorer.giwa.io/tx/0x63aec08656ff744b5fc43337cbf5b8c2111a58ac16c28716f80d549d0ec8560e));
 `LIVE=1 npx vitest run tests/live-policy.test.ts` re-encodes the stored Config and checks it
-against the plan. It is not "qualified" yet: that needs a test launch through graduation.
+against the plan. It is **qualified**: Noah Coin (curve `0xA8b5D00b…dEf00D`) graduated on it in
+[`0x27e0f85e…10aa`](https://sepolia-explorer.giwa.io/tx/0x27e0f85e5023329d59ccd9ec4412ab57ad92340699af9ab5b9731734778310aa)
+(block 43414148), and `src/qualified.ts` holds the entry that evidence produced.
 
 ## Trading and graduation
 
@@ -85,8 +87,11 @@ map the curve to the same token.
   confirmed after 13 blocks on the canonical chain. Nothing is ever resent; if confirmation fails
   the hash stays on screen.
 
-Until Config #177 is qualified, only the operator wallets (the owner and the team test wallet) get
-a signable "test launch" plan on it; everyone else sees the review-only plan.
+Config #177 is qualified, so every connected wallet gets a signable launch plan on it. Before
+that, only the operator wallets (the owner and the team test wallet) got a "test launch" plan.
+
+A fixed bar at the bottom of the token page shows the step in progress (re-check, simulate, wallet,
+confirmations); every step and failure also stays in the session log. `#/docs` is the in-app guide.
 
 ## Token images
 
@@ -103,7 +108,7 @@ involved. Walrus Testnet can reset, so images are not guaranteed to outlive it.
 | `src/chain.ts` | GIWA Sepolia chain, paced RPC transport, chain check, finalized-head read |
 | `src/configs.ts` | Reads configs from the registry and attaches a policy verdict |
 | `src/policy.ts` | Blocked identities, graduation budget invariants, verdicts |
-| `src/qualified.ts` | The reviewed policies allowed for real creation (currently none) |
+| `src/qualified.ts` | The reviewed policies allowed for real creation (Config #177) |
 | `src/launch.ts` | Builds the unsigned creation transaction (live / operator test / demo), never signs |
 | `src/curve.ts` | Block-pinned curve reads, trade plans, fill rules, graduation plan |
 | `src/funding.ts` | ETH ⇄ WETH and allowance-revoke plans |
@@ -111,16 +116,18 @@ involved. Walrus Testnet can reset, so images are not guaranteed to outlive it.
 | `src/launches.ts` | AnewOneFun launches from `LaunchCreated`, in 9,000-block windows |
 | `src/token-page.ts` | The token page |
 | `src/qualify.ts` | Graduation evidence check and the `qualified.ts` entry it supports |
-| `src/main.ts` | Home, launch form and routing (all chain and user text is inserted as text) |
+| `src/docs.ts` | The in-app guide at `#/docs` |
+| `src/main.ts` | Home, launch form, header and routing (all chain and user text is inserted as text) |
 
 ## Status
 
 Done: live registry reads, policy gate, own policy (Config #177) created and verified on chain,
 Walrus token images, operator test launch, buy/sell with ETH → WETH, final-buy handling,
-graduation, launches list, unit tests and a fork end-to-end test.
+graduation, launches list, a real graduation on GIWA Sepolia that qualified Config #177, the
+in-app docs, unit tests and a fork end-to-end test.
 
-Next: take a real launch on Config #177 through graduation on GIWA Sepolia, then check it and
-print the `src/qualified.ts` entry from the on-chain evidence:
+To check a graduation again, or qualify another policy, print the `src/qualified.ts` entry from
+the on-chain evidence:
 
 ```bash
 QUALIFY_CURVE=0x... npx vitest run tests/live-qualify.test.ts
