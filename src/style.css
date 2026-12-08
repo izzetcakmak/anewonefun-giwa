@@ -101,7 +101,20 @@ footer { border-top: 1px solid var(--line); padding: 26px 0 40px; color: var(--f
 
 /* ---- header wallet ---- */
 a.brand { color: var(--ink); text-decoration: none; }
+.barleft { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.byline { font: 500 12px var(--sans); color: var(--mute); white-space: nowrap; padding-left: 12px; border-left: 1px solid var(--line2); }
 .barright { display: flex; align-items: center; gap: 8px; }
+a.chip.docs { text-decoration: none; color: var(--ink); }
+a.chip.docs:hover, a.chip.docs.on { color: var(--mint); border-color: rgba(var(--mint-rgb), 0.45); }
+
+/* ---- docs ---- */
+.docshero { padding-bottom: 8px; }
+.steps { margin: 6px 0 0; padding-left: 22px; display: grid; gap: 8px; }
+.steps li { padding-left: 4px; }
+.docs .steps + .sub, .docs .stats + .sub { margin: 14px 0 0; }
+.docs code { font: 12px var(--mono); word-break: break-all; color: var(--ink); }
+.docs .stats { grid-template-columns: minmax(150px, max-content) 1fr; }
+.docs .stats dd { font-family: var(--sans); font-size: 14px; word-break: normal; }
 button.chip.wallet { cursor: pointer; background: transparent; }
 button.chip.wallet.on { color: var(--mint); border-color: rgba(var(--mint-rgb), 0.45); }
 
@@ -155,4 +168,8 @@ button.chip.wallet.on { color: var(--mint); border-color: rgba(var(--mint-rgb), 
   .hero { padding-top: 40px; }
   .stats.compact { grid-template-columns: max-content 1fr; }
   .chip.testnet { display: none; }
+  .barleft { flex-direction: column; align-items: flex-start; gap: 0; }
+  .byline { padding-left: 0; border-left: 0; font-size: 11px; }
+  .docs .stats { grid-template-columns: 1fr; gap: 2px; }
+  .docs .stats dt { margin-top: 8px; }
 }

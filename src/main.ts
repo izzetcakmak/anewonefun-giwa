@@ -8,6 +8,7 @@ import { statusLabel } from "./curve";
 import { planLaunch, type LaunchPlan } from "./launch";
 import { findPolicyLaunches, type LaunchRecord } from "./launches";
 import { badge, errorText, fmtUnits, h, short } from "./dom";
+import { mountDocs } from "./docs";
 import { mountOperator } from "./operator";
 import { connectWallet, getWallet, subscribeWallet } from "./session";
 import { curveFromHash, mountTokenPage } from "./token-page";
@@ -35,6 +36,8 @@ const formStatus = h("p", { class: "status", role: "status" }, "");
 const errorBox = h("div", { class: "errors", role: "alert", hidden: true });
 const planBox = h("div", { class: "plan", "aria-live": "polite", hidden: true });
 const walletButton = h("button", { type: "button", class: "chip wallet" }, "Connect wallet");
+const DOCS_HASH = "#/docs";
+const docsLink = h("a", { class: "chip docs", href: DOCS_HASH }, "Docs");
 
 const resetPlan = (): void => {
   if (creating) return;
@@ -94,6 +97,8 @@ const home = h(
   operatorPanel,
 );
 const tokenView = h("div", { class: "wrap", hidden: true });
+const docsView = h("div", { class: "wrap", hidden: true });
+mountDocs(docsView);
 
 const app = document.getElementById("app");
 if (!app) throw new Error("missing #app");
@@ -104,11 +109,22 @@ app.append(
     h(
       "div",
       { class: "wrap" },
-      h("a", { class: "brand", href: "#/" }, h("span", { class: "dot" }), h("span", {}, "AnewOne", h("span", { class: "fun" }, "Fun"))),
-      h("div", { class: "barright" }, h("span", { class: "chip testnet" }, `${deployment.chain.name} · testnet`), walletButton),
+      h(
+        "div",
+        { class: "barleft" },
+        h("a", { class: "brand", href: "#/" }, h("span", { class: "dot" }), h("span", {}, "AnewOne", h("span", { class: "fun" }, "Fun"))),
+        h("span", { class: "byline" }, "Built by Pergamon Labs"),
+      ),
+      h(
+        "div",
+        { class: "barright" },
+        docsLink,
+        h("span", { class: "chip testnet" }, `${deployment.chain.name} · testnet`),
+        walletButton,
+      ),
     ),
   ),
-  h("main", { id: "main" }, home, tokenView),
+  h("main", { id: "main" }, home, tokenView, docsView),
   h(
     "footer",
     {},
@@ -374,10 +390,20 @@ function route(): void {
   unmountToken?.();
   unmountToken = undefined;
   const curve = curveFromHash(location.hash);
-  if (curve) {
+  const docs = location.hash === DOCS_HASH;
+  docsView.hidden = !docs;
+  docsLink.classList.toggle("on", docs);
+  if (docs) docsLink.setAttribute("aria-current", "page");
+  else docsLink.removeAttribute("aria-current");
+  if (curve || docs) {
     home.hidden = true;
+  }
+  if (curve) {
     tokenView.hidden = false;
     unmountToken = mountTokenPage(tokenView, curve);
+  } else if (docs) {
+    tokenView.hidden = true;
+    tokenView.replaceChildren();
   } else {
     tokenView.hidden = true;
     tokenView.replaceChildren();
