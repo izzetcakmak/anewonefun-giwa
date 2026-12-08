@@ -45,10 +45,21 @@ stored anywhere in this project.
 | Trading fee on the curve | 1.5% |
 | Non-protocol fee split | creator 70% · AnewOneFun 30% |
 | Revenue wallet | partner fees, partner LP and leftover tokens |
-| Config owner | the wallet that signs the creation |
+| Config owner | the wallet that signed the creation (here the same owner wallet) |
 
-The plan reproduces the official `launch:fee-config` + `launch:config-json preview` reviewHash
-(`0x02812509…961c`) byte for byte, and the creation call passes an on-chain simulation.
+The planner reproduces the official `launch:fee-config` + `launch:config-json preview` reviewHash
+byte for byte. The policy is live as **Config #177** (hash `0x50cca151…3601`, created in
+[`0x63aec086…560e`](https://sepolia-explorer.giwa.io/tx/0x63aec08656ff744b5fc43337cbf5b8c2111a58ac16c28716f80d549d0ec8560e));
+`LIVE=1 npx vitest run tests/live-policy.test.ts` re-encodes the stored Config and checks it
+against the plan. It is not "qualified" yet: that needs a test launch through graduation.
+
+## Token images
+
+The launch form takes the image straight from the device. It is checked by its first bytes
+(PNG, JPEG, GIF, WebP; no SVG; 1 MB max) and, only when the person clicks **Upload to Walrus**,
+stored on Walrus Testnet as a permanent blob for 53 one-day epochs, followed by a
+`{name, symbol, description, image}` JSON that becomes the launch's metadata URI. No API key is
+involved. Walrus Testnet can reset, so images are not guaranteed to outlive it.
 
 ## Layout
 
