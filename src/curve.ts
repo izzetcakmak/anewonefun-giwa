@@ -63,6 +63,25 @@ export function spotPriceScaled(sqrtPrice: bigint, baseDecimals: number): bigint
   return (sqrtPrice * sqrtPrice * 10n ** BigInt(baseDecimals) * 10n ** 18n) >> 128n;
 }
 
+/**
+ * Graduation progress in basis points, the same rule as the SDK's getMigrationProgressAtBlock:
+ * raised quote against the quote threshold, or price against the migration price when the
+ * config has no quote threshold. Ready or migrated curves are complete.
+ */
+export function migrationProgressBps(state: {
+  readonly status: number;
+  readonly quoteReserve: bigint;
+  readonly migrationQuoteThreshold: bigint;
+  readonly sqrtPrice: bigint;
+  readonly migrationSqrtPrice?: bigint;
+}): number {
+  const usesQuote = state.migrationQuoteThreshold !== 0n;
+  const current = usesQuote ? state.quoteReserve : state.sqrtPrice;
+  const target = usesQuote ? state.migrationQuoteThreshold : (state.migrationSqrtPrice ?? 0n);
+  if (state.status >= CURVE_STATUS.READY_TO_MIGRATE || (target !== 0n && current >= target)) return 10_000;
+  return target === 0n ? 0 : Number((current * 10_000n) / target);
+}
+
 const ceilDiv = (a: bigint, b: bigint): bigint => (a + b - 1n) / b;
 
 /**
@@ -213,15 +232,15 @@ export async function readCurve(client: PublicClient, curve: Address, block: big
   if (!same(state.feePolicy, launch.feePolicy) || state.feePolicyVersion !== AMMORA_FEE_POLICY_VERSION) {
     throw new Error("This curve is not bound to the reviewed fee policy.");
   }
-  const [token, base, quote, totalSupply, progress] = await Promise.all([
+  // Progress comes from this same state; the SDK's progress call would read all 18 fields again.
+  const [token, base, quote, totalSupply] = await Promise.all([
     tokenForCurve(client, curve, block),
     tokenInfo(client, state.baseToken, block),
     tokenInfo(client, state.quoteToken, block),
     client.readContract({ address: state.baseToken, abi: erc20Abi, functionName: "totalSupply", blockNumber: block }),
-    sdk.getMigrationProgressAtBlock(block),
   ]);
   if (!same(token, state.baseToken)) throw new Error("The factory does not map this curve to its token.");
-  return { curve, block, state, base, quote, progressBps: progress.progressBps, totalSupply };
+  return { curve, block, state, base, quote, progressBps: migrationProgressBps(state), totalSupply };
 }
 
 export interface TradeRequest {

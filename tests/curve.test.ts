@@ -8,10 +8,31 @@ import {
   encodeSwap,
   fillVerdict,
   graduationBuyInput,
+  migrationProgressBps,
   minimumOut,
   spotPriceScaled,
   statusLabel,
 } from "../src/curve";
+
+describe("migrationProgressBps", () => {
+  const base = { status: CURVE_STATUS.ACTIVE, quoteReserve: 0n, migrationQuoteThreshold: 10n ** 18n, sqrtPrice: 1n };
+
+  it("measures raised quote against the quote threshold, rounding down", () => {
+    expect(migrationProgressBps({ ...base, quoteReserve: 337_600_000_000_000n })).toBe(3);
+    expect(migrationProgressBps({ ...base, quoteReserve: 5n * 10n ** 17n })).toBe(5_000);
+  });
+
+  it("is complete once the curve is ready or migrated, or the threshold is met", () => {
+    expect(migrationProgressBps({ ...base, status: CURVE_STATUS.READY_TO_MIGRATE })).toBe(10_000);
+    expect(migrationProgressBps({ ...base, status: CURVE_STATUS.MIGRATED, quoteReserve: 0n })).toBe(10_000);
+    expect(migrationProgressBps({ ...base, quoteReserve: 10n ** 18n })).toBe(10_000);
+  });
+
+  it("falls back to the migration price when there is no quote threshold", () => {
+    expect(migrationProgressBps({ ...base, migrationQuoteThreshold: 0n, sqrtPrice: 25n, migrationSqrtPrice: 100n })).toBe(2_500);
+    expect(migrationProgressBps({ ...base, migrationQuoteThreshold: 0n, sqrtPrice: 25n })).toBe(0);
+  });
+});
 
 const fill = (kind: AmmoraV4ExactInputFill["kind"], allowPartialFill = false): AmmoraV4ExactInputFill => ({
   kind,
