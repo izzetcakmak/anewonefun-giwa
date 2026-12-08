@@ -37,6 +37,32 @@ export function fmtUnits(value: bigint, decimals: number, digits = 4): string {
   return negative ? `-${text}` : text;
 }
 
+/**
+ * Like fmtUnits, but keeps `sig` significant digits for values below one, so a launch price such
+ * as 0.000000001234 WETH does not print as 0.
+ */
+export function fmtSig(value: bigint, decimals: number, sig = 4): string {
+  const negative = value < 0n;
+  const abs = negative ? -value : value;
+  const base = 10n ** BigInt(decimals);
+  if (abs === 0n || abs >= base) return fmtUnits(value, decimals, sig);
+  const frac = abs.toString().padStart(decimals, "0");
+  const first = frac.search(/[1-9]/);
+  const kept = frac.slice(0, first + sig).replace(/0+$/, "");
+  return `${negative ? "-" : ""}0.${kept}`;
+}
+
+/** Parse a decimal amount typed by a person into raw units. Exact; no floating point. */
+export function parseAmount(text: string, decimals: number): bigint {
+  const value = text.trim();
+  const match = /^(\d+)(?:\.(\d+))?$/.exec(value);
+  if (!match) throw new Error("Enter a number like 0.1");
+  const whole = match[1] ?? "0";
+  const frac = match[2] ?? "";
+  if (frac.length > decimals) throw new Error(`Use at most ${decimals} decimal places.`);
+  return BigInt(whole) * 10n ** BigInt(decimals) + BigInt(frac.padEnd(decimals, "0") || "0");
+}
+
 export const errorText = (error: unknown): string => {
   if (error && typeof error === "object") {
     const e = error as { shortMessage?: string; message?: string };
