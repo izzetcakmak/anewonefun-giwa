@@ -1,0 +1,94 @@
+{
+  "readAtBlock": "43408004n",
+  "configId": "12n",
+  "config": {
+    "quoteToken": "0x4200000000000000000000000000000000000006",
+    "partnerRecipient": "0x13cD27a6E337097dB858C9C4FA472FbAd2F2c637",
+    "poolCreationFee": "0n",
+    "totalSupply": "112500000000247n",
+    "tokenDecimals": 9,
+    "startSqrtPrice": "2608763565087129600n",
+    "cliffFeeBps": 100,
+    "creatorShareOfNonProtocolBps": 3000,
+    "feeNumberOfPeriods": 0,
+    "feePeriodFrequency": 0,
+    "feeReductionFactorBps": 0,
+    "feeSchedulerMode": 0,
+    "rateLimiterEnabled": false,
+    "rateLimiterFeeIncrementBps": 0,
+    "rateLimiterDuration": 0,
+    "rateLimiterReferenceAmount": "0n",
+    "dynamicFeeEnabled": false,
+    "maxVolatilityAccumulator": 0,
+    "variableFeeControl": 0,
+    "dynamicFeeBinStepBps": 0,
+    "dynamicFeeFilterPeriod": 0,
+    "dynamicFeeDecayPeriod": 0,
+    "dynamicFeeReductionFactorBps": 0,
+    "dynamicFeeBinStepQ64": "0n",
+    "collectFeeMode": 0,
+    "enableFirstSwapWithMinFee": false,
+    "migrationQuoteThreshold": "10000000000000n",
+    "migrationBaseThreshold": "12500000000247n",
+    "leftoverReceiver": "0x13cD27a6E337097dB858C9C4FA472FbAd2F2c637",
+    "migrationQuoteFeeBps": 0,
+    "creatorMigrationFeeShareBps": 0,
+    "postMigrationFeeBps": 100,
+    "postMigrationCompoundingFeeBps": 0,
+    "postMigrationCollectFeeMode": 0,
+    "migrationMode": 0,
+    "postMigrationSqrtMinPrice": "2608763565087129600n",
+    "postMigrationSqrtMaxPrice": "26087635650459832848n",
+    "postMigrationLiquidity": "326095445637177022367524221284504n",
+    "liquidityDistribution": {
+      "partner": "0x13cD27a6E337097dB858C9C4FA472FbAd2F2c637",
+      "partnerUnlockedBps": 0,
+      "partnerPermanentLockedBps": 6250,
+      "creatorPermanentLockedBps": 3750,
+      "partnerVesting": {
+        "allocationBps": 0,
+        "bpsPerPeriod": 0,
+        "numberOfPeriods": 0,
+        "periodFrequency": 0,
+        "cliffDuration": 0
+      },
+      "creatorVesting": {
+        "allocationBps": 0,
+        "bpsPerPeriod": 0,
+        "numberOfPeriods": 0,
+        "periodFrequency": 0,
+        "cliffDuration": 0
+      }
+    },
+    "lockedBaseVesting": {
+      "cliffUnlockAmount": "0n",
+      "amountPerPeriod": "0n",
+      "numberOfPeriods": 0,
+      "frequency": "0n",
+      "cliffDuration": "0n"
+    },
+    "postMigrationFeeNumberOfPeriods": 0,
+    "postMigrationFeePeriodFrequency": 0,
+    "postMigrationFeeReductionFactorBps": 0,
+    "postMigrationFeeSchedulerMode": 0,
+    "activationDelay": 0,
+    "activationType": 0
+  },
+  "segments": [
+    {
+      "lowerSqrtPrice": "2608763565087129600n",
+      "upperSqrtPrice": "13043817825229916424n",
+      "liquidity": "326095445637177022367524221284504n"
+    }
+  ],
+  "configHash": "0xc2f40255ee580e5867d103bbbfa52b13d40b97bdf7bbf55c3f37530bc3ed308b",
+  "identity": {
+    "owner": "0x13cD27a6E337097dB858C9C4FA472FbAd2F2c637",
+    "feeClaimer": "0x13cD27a6E337097dB858C9C4FA472FbAd2F2c637",
+    "createdAtBlock": "39434076n"
+  },
+  "enabled": true,
+  "feePolicy": "0x17B44C14F640fD429740FA3220f47a567c62725C",
+  "feePolicyVersion": "0xf879bf5d918947898f981f11a71ddee2587454faa24b66b84244d6c8edd9d799",
+  "asOfBlock": "43408004n"
+}
