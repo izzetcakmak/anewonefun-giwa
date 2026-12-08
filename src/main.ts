@@ -1,15 +1,28 @@
 import "./style.css";
-import { formatEther } from "viem";
-import { addressUrl, deployment, launch, reader } from "./chain";
-import { loadConfigs, type ConfigRow } from "./configs";
+import { erc20Abi, formatEther, type Address, type PublicClient } from "viem";
+import { ammoraLaunchPoolV4Abi, getAmmoraV4ConfigAtBlock, parseAmmoraV4LaunchCreatedReceipt } from "@ammora-protocol/sdk";
+import { ANEWONEFUN_POLICY, isAnewOneFunPolicy } from "./anewonefun";
+import { addressUrl, deployment, launch, reader, readBlockNumber, txUrl } from "./chain";
+import { loadConfigs, toRow, type ConfigRow } from "./configs";
+import { statusLabel } from "./curve";
 import { planLaunch, type LaunchPlan } from "./launch";
-import { badge, fmtUnits, h, short } from "./dom";
+import { findPolicyLaunches, type LaunchRecord } from "./launches";
+import { badge, errorText, fmtUnits, h, short } from "./dom";
 import { mountOperator } from "./operator";
+import { connectWallet, getWallet, subscribeWallet } from "./session";
+import { curveFromHash, mountTokenPage } from "./token-page";
 import { mountTokenMedia } from "./token-media";
+import { SentButUnconfirmed, sendAndConfirm, type SendStep } from "./tx";
 
 const BRAND = "AnewOneFun";
 const rows = new Map<bigint, ConfigRow>();
 let lastPlan: LaunchPlan | undefined;
+let creating = false;
+let sharedClient: Promise<PublicClient> | undefined;
+const getClient = (): Promise<PublicClient> => (sharedClient ??= reader().catch((error: unknown) => {
+  sharedClient = undefined;
+  throw error;
+}));
 
 // ---- layout ---------------------------------------------------------------------------------
 
@@ -21,13 +34,17 @@ const createButton = h("button", { type: "button", disabled: true, title: "Signi
 const formStatus = h("p", { class: "status", role: "status" }, "");
 const errorBox = h("div", { class: "errors", role: "alert", hidden: true });
 const planBox = h("div", { class: "plan", "aria-live": "polite", hidden: true });
+const walletButton = h("button", { type: "button", class: "chip wallet" }, "Connect wallet");
 
-const media = mountTokenMedia({ name: nameInput, symbol: symbolInput }, () => {
-  // A new image or upload changes the metadata URI, so any shown plan is no longer the one to sign.
+const resetPlan = (): void => {
+  if (creating) return;
   planBox.hidden = true;
   createButton.disabled = true;
+  createButton.textContent = "Create token";
   lastPlan = undefined;
-});
+};
+
+const media = mountTokenMedia({ name: nameInput, symbol: symbolInput }, resetPlan);
 
 const form = h(
   "form",
@@ -48,8 +65,35 @@ const table = h(
 );
 const tableStatus = h("p", { class: "status", role: "status" }, "Reading the newest policies from the Ammora registry…");
 
+const launchList = h("ul", { class: "launches" });
+const launchStatus = h("p", { class: "status", role: "status" }, "Looking for launches on the AnewOneFun policy…");
+
 const operatorPanel = h("section", { class: "panel operator", id: "operator", "aria-labelledby": "op-h" });
 mountOperator(operatorPanel);
+
+const home = h(
+  "div",
+  { class: "wrap" },
+  h(
+    "div",
+    { class: "hero" },
+    h("h1", {}, "Insert Coin. ", h("em", {}, "Launch a New One.")),
+    h("p", {}, `${BRAND} is a token launchpad on GIWA Sepolia, built on the Ammora SDK. Name your token, review the exact transaction, trade it on its curve and watch it graduate to a pool.`),
+    h("p", { class: "notice" }, "Testnet only. Test ETH and test tokens carry no value. Nothing here is financial advice."),
+  ),
+  h("section", { class: "panel", "aria-labelledby": "launches-h" }, h("h2", { id: "launches-h" }, "Launches"), h("p", { class: "sub" }, `Tokens launched on the ${BRAND} policy #${ANEWONEFUN_POLICY.configId}.`), launchList, launchStatus),
+  h("section", { class: "panel", "aria-labelledby": "launch-h" }, h("h2", { id: "launch-h" }, "Launch a token"), h("p", { class: "sub" }, "Review first, sign last."), form, formStatus, errorBox, planBox),
+  h(
+    "section",
+    { class: "panel", "aria-labelledby": "pol-h" },
+    h("h2", { id: "pol-h" }, "Launch policies"),
+    h("p", { class: "sub" }, "Read live from the Ammora config registry. A policy is only offered for real creation after it has been taken through graduation."),
+    h("div", { class: "tablewrap" }, table),
+    tableStatus,
+  ),
+  operatorPanel,
+);
+const tokenView = h("div", { class: "wrap", hidden: true });
 
 const app = document.getElementById("app");
 if (!app) throw new Error("missing #app");
@@ -60,35 +104,11 @@ app.append(
     h(
       "div",
       { class: "wrap" },
-      h("div", { class: "brand" }, h("span", { class: "dot" }), h("span", {}, "AnewOne", h("span", { class: "fun" }, "Fun"))),
-      h("span", { class: "chip testnet" }, `${deployment.chain.name} · testnet`),
+      h("a", { class: "brand", href: "#/" }, h("span", { class: "dot" }), h("span", {}, "AnewOne", h("span", { class: "fun" }, "Fun"))),
+      h("div", { class: "barright" }, h("span", { class: "chip testnet" }, `${deployment.chain.name} · testnet`), walletButton),
     ),
   ),
-  h(
-    "main",
-    { id: "main" },
-    h(
-      "div",
-      { class: "wrap" },
-      h(
-        "div",
-        { class: "hero" },
-        h("h1", {}, "Insert Coin. ", h("em", {}, "Launch a New One.")),
-        h("p", {}, `${BRAND} is a token launchpad on GIWA Sepolia, built on the Ammora SDK. Pick a launch policy, name your token and review the exact transaction before anything is signed.`),
-        h("p", { class: "notice" }, "Testnet only. Test ETH and test tokens carry no value. Nothing here is financial advice."),
-      ),
-      h("section", { class: "panel", "aria-labelledby": "launch-h" }, h("h2", { id: "launch-h" }, "Launch a token"), h("p", { class: "sub" }, "Review first, sign last."), form, formStatus, errorBox, planBox),
-      h(
-        "section",
-        { class: "panel", "aria-labelledby": "pol-h" },
-        h("h2", { id: "pol-h" }, "Launch policies"),
-        h("p", { class: "sub" }, "Read live from the Ammora config registry. A policy is only offered for real creation after its graduation budget has been reconciled."),
-        h("div", { class: "tablewrap" }, table),
-        tableStatus,
-      ),
-      operatorPanel,
-    ),
-  ),
+  h("main", { id: "main" }, home, tokenView),
   h(
     "footer",
     {},
@@ -105,6 +125,19 @@ app.append(
   ),
 );
 
+// ---- wallet ---------------------------------------------------------------------------------
+
+walletButton.addEventListener("click", () => {
+  if (getWallet()) return;
+  connectWallet().catch((error: unknown) => showErrors([errorText(error)]));
+});
+subscribeWallet((state) => {
+  walletButton.textContent = state ? short(state.account) : "Connect wallet";
+  walletButton.classList.toggle("on", Boolean(state));
+  // A test plan is made for one operator wallet, so a wallet change voids any plan on screen.
+  resetPlan();
+});
+
 // ---- policies -------------------------------------------------------------------------------
 
 function verdictBadge(row: ConfigRow): HTMLElement {
@@ -113,10 +146,12 @@ function verdictBadge(row: ConfigRow): HTMLElement {
 }
 
 function verdictText(row: ConfigRow): string {
-  return row.verdict.status === "qualified" ? row.verdict.evidence : row.verdict.reason;
+  const text = row.verdict.status === "qualified" ? row.verdict.evidence : row.verdict.reason;
+  return isAnewOneFunPolicy(row.identity) ? `${BRAND} policy. ${text}` : text;
 }
 
 function addRow(row: ConfigRow): void {
+  if (rows.has(row.id)) return;
   rows.set(row.id, row);
   tableBody.append(
     h(
@@ -143,6 +178,7 @@ function refreshPolicySelect(): void {
       row.verdict.status === "blocked" ? "blocked"
       : !row.enabled ? "disabled"
       : row.verdict.status === "qualified" ? "qualified"
+      : isAnewOneFunPolicy(row.identity) ? `${BRAND}, operator test only`
       : "demo only";
     const option = h(
       "option",
@@ -151,59 +187,107 @@ function refreshPolicySelect(): void {
     );
     policySelect.append(option);
   }
-  const usable = sorted.find((row) => row.verdict.status !== "blocked" && row.enabled);
-  policySelect.value = previous && rows.has(BigInt(previous)) ? previous : (usable?.id.toString() ?? "");
-  policySelect.disabled = !usable;
-  previewButton.disabled = !usable;
+  const usable = sorted.filter((row) => row.verdict.status !== "blocked" && row.enabled);
+  const preferred = usable.find((row) => isAnewOneFunPolicy(row.identity)) ?? usable[0];
+  policySelect.value = previous && rows.has(BigInt(previous)) ? previous : (preferred?.id.toString() ?? "");
+  policySelect.disabled = usable.length === 0;
+  previewButton.disabled = usable.length === 0;
 }
 
 async function loadPolicies(): Promise<void> {
   try {
-    const client = await reader();
+    const client = await getClient();
     const { block, rows: loaded } = await loadConfigs(client, 6, (row) => {
       tableStatus.textContent = `Reading policies… ${rows.size + 1} loaded`;
       addRow(row);
     });
-    tableStatus.textContent = `Showing the newest ${loaded.length} policies as of block ${block}. Block data comes from the public GIWA Sepolia RPC, which can lag.`;
+    // Our own policy is always listed, however many newer ones exist.
+    if (!rows.has(ANEWONEFUN_POLICY.configId)) {
+      addRow(toRow(await getAmmoraV4ConfigAtBlock(client, launch.configRegistry, ANEWONEFUN_POLICY.configId, block)));
+    }
+    tableStatus.textContent = `Showing the newest ${loaded.length} policies and the ${BRAND} policy as of block ${block}. Block data comes from the public GIWA Sepolia RPC, which can lag.`;
   } catch (error) {
     tableStatus.classList.add("err");
-    tableStatus.textContent = `Could not read the registry: ${error instanceof Error ? error.message : String(error)}`;
-    policySelect.replaceChildren(h("option", { value: "" }, "Policies unavailable"));
+    tableStatus.textContent = `Could not read the registry: ${errorText(error)}`;
+    if (rows.size === 0) policySelect.replaceChildren(h("option", { value: "" }, "Policies unavailable"));
   }
 }
 
-// ---- plan preview ---------------------------------------------------------------------------
+// ---- launches -------------------------------------------------------------------------------
+
+async function loadLaunches(): Promise<void> {
+  try {
+    const client = await getClient();
+    const block = await readBlockNumber(client);
+    const records = await findPolicyLaunches(client, block);
+    launchList.replaceChildren();
+    if (records.length === 0) {
+      launchStatus.textContent = "No launches on the AnewOneFun policy yet.";
+      return;
+    }
+    launchStatus.textContent = `${records.length} launch${records.length === 1 ? "" : "es"} as of block ${block}.`;
+    for (const record of records) {
+      const item = h("li", {}, h("a", { href: `#/token/${record.curve}` }, short(record.token)), " ", h("span", { class: "reason" }, `block ${record.block}`));
+      launchList.append(item);
+      void describeLaunch(client, record, block).then((parts) => item.replaceChildren(...parts));
+    }
+  } catch (error) {
+    launchStatus.textContent = `Could not read launches: ${errorText(error)}`;
+  }
+}
+
+async function describeLaunch(client: PublicClient, record: LaunchRecord, block: bigint): Promise<Array<Node | string>> {
+  try {
+    const name = await client.readContract({ address: record.token, abi: erc20Abi, functionName: "name", blockNumber: block });
+    const symbol = await client.readContract({ address: record.token, abi: erc20Abi, functionName: "symbol", blockNumber: block });
+    const status = await client.readContract({ address: record.curve, abi: ammoraLaunchPoolV4Abi, functionName: "status", blockNumber: block });
+    return [
+      h("a", { href: `#/token/${record.curve}` }, name, " ", h("span", { class: "sym" }, `$${symbol}`)),
+      " ",
+      badge(Number(status) === 3 ? "live" : Number(status) === 2 ? "qualified" : "demo", statusLabel(Number(status))),
+      " ",
+      h("span", { class: "reason" }, `by ${short(record.creator)} · block ${record.block}`),
+    ];
+  } catch {
+    return [h("a", { href: `#/token/${record.curve}` }, short(record.token)), " ", h("span", { class: "reason" }, `block ${record.block}`)];
+  }
+}
+
+// ---- plan preview and creation --------------------------------------------------------------
 
 function showErrors(errors: readonly string[]): void {
   errorBox.replaceChildren(h("ul", {}, ...errors.map((e) => h("li", {}, e))));
-  errorBox.hidden = false;
+  errorBox.hidden = errors.length === 0;
 }
 
 function renderPlan(plan: LaunchPlan): void {
   const bytes = (plan.data.length - 2) / 2;
+  const label = plan.mode === "live" ? "live" : plan.mode === "test" ? "operator test" : "demo";
   planBox.replaceChildren(
-    h("h3", {}, "Transaction plan ", badge(plan.mode, plan.mode === "live" ? "live" : "demo")),
+    h("h3", {}, "Transaction plan ", badge(plan.mode === "demo" ? "demo" : plan.mode === "test" ? "qualified" : "live", label)),
     h(
       "dl",
       {},
       h("dt", {}, "Sends to"), h("dd", {}, plan.to),
       h("dt", {}, "Policy"), h("dd", {}, `#${plan.configId}  ${short(plan.configHash, 10, 8)}`),
       h("dt", {}, "Token"), h("dd", {}, `${plan.input.name} (${plan.input.symbol}), ${plan.tokenDecimals} decimals`),
+      h("dt", {}, "Metadata"), h("dd", {}, plan.input.metadataURI || "none"),
       h("dt", {}, "Creation fee"), h("dd", {}, `${formatEther(plan.value)} ETH`),
       h("dt", {}, "Call data"), h("dd", {}, `${bytes} bytes · ${short(plan.data, 14, 10)}`),
+      ...(plan.operator ? [h("dt", {}, "Signer"), h("dd", {}, plan.operator)] : []),
     ),
     ...plan.notes.map((note) => h("p", { class: "status" }, note)),
   );
   planBox.hidden = false;
-  createButton.disabled = plan.mode !== "live";
+  createButton.disabled = plan.mode === "demo";
+  createButton.textContent = plan.mode === "test" ? "Create test launch" : "Create token";
 }
 
 form.addEventListener("submit", (event) => {
   event.preventDefault();
-  errorBox.hidden = true;
-  planBox.hidden = true;
-  createButton.disabled = true;
-  lastPlan = undefined;
+  if (creating) return;
+  showErrors([]);
+  resetPlan();
 
   const row = policySelect.value ? rows.get(BigInt(policySelect.value)) : undefined;
   if (!row) {
@@ -215,7 +299,7 @@ form.addEventListener("submit", (event) => {
     showErrors([uri.error]);
     return;
   }
-  const result = planLaunch({ name: nameInput.value, symbol: symbolInput.value, metadataURI: uri.uri }, row);
+  const result = planLaunch({ name: nameInput.value, symbol: symbolInput.value, metadataURI: uri.uri }, row, getWallet()?.account);
   if (!result.ok) {
     showErrors(result.errors);
     return;
@@ -223,14 +307,88 @@ form.addEventListener("submit", (event) => {
   lastPlan = result.plan;
   renderPlan(result.plan);
   formStatus.textContent =
-    result.plan.mode === "live"
-      ? "Review the plan. Nothing has been signed."
-      : "This policy is not qualified for real creation yet, so this is a review-only plan.";
+    result.plan.mode === "live" ? "Review the plan. Nothing has been signed."
+    : result.plan.mode === "test" ? "Operator test launch. Review the plan; the wallet asks for one signature."
+    : "This policy is not qualified for real creation yet, so this is a review-only plan.";
 });
 
-createButton.addEventListener("click", () => {
-  // Signing arrives with the wallet step. Until then the button can only ever explain itself.
-  formStatus.textContent = lastPlan?.mode === "live" ? "Wallet signing is not connected yet." : "Signing is off for this policy.";
+const onStep = (step: SendStep): void => {
+  if (step.kind === "simulating") formStatus.textContent = "Simulating the exact creation call…";
+  else if (step.kind === "signing") formStatus.textContent = "Approve the creation in your wallet.";
+  else if (step.kind === "sent") formStatus.replaceChildren("Sent ", h("a", { href: txUrl(step.hash), rel: "noopener noreferrer" }, short(step.hash, 10, 8)), ". Waiting for confirmations. Do not send it again.");
+  else formStatus.textContent = `Confirmed in block ${step.block}. Reading the launch…`;
+};
+
+createButton.addEventListener("click", async () => {
+  const plan = lastPlan;
+  const wallet = getWallet();
+  if (!plan || plan.mode === "demo" || creating) return;
+  if (!wallet) {
+    showErrors(["Connect a wallet first."]);
+    return;
+  }
+  if (plan.mode === "test" && plan.operator?.toLowerCase() !== wallet.account.toLowerCase()) {
+    showErrors(["This test plan was made for another wallet. Preview it again."]);
+    return;
+  }
+  creating = true;
+  createButton.disabled = true;
+  previewButton.disabled = true;
+  showErrors([]);
+  try {
+    const client = await getClient();
+    const receipt = await sendAndConfirm(client, wallet.account, { to: plan.to as Address, data: plan.data, value: plan.value }, "Create launch", onStep);
+    const created = parseAmmoraV4LaunchCreatedReceipt(receipt, launch.factory);
+    if (created.configId !== plan.configId || created.configHash.toLowerCase() !== plan.configHash.toLowerCase()) {
+      throw new Error("The launch receipt names a different policy than the plan.");
+    }
+    if (created.creator.toLowerCase() !== wallet.account.toLowerCase()) throw new Error("The launch receipt names a different creator.");
+    formStatus.replaceChildren("Launched ", h("a", { href: `#/token/${created.curve}` }, `${plan.input.name} ($${plan.input.symbol})`), ` in block ${receipt.blockNumber}.`);
+    location.hash = `#/token/${created.curve}`;
+    void loadLaunches();
+  } catch (error) {
+    if (error instanceof SentButUnconfirmed) {
+      formStatus.replaceChildren(error.message, " ", h("a", { href: txUrl(error.hash), rel: "noopener noreferrer" }, "Check the transaction"), " before doing anything else.");
+    } else {
+      showErrors([`Not created: ${errorText(error)}`]);
+    }
+  } finally {
+    creating = false;
+    previewButton.disabled = false;
+    lastPlan = undefined;
+    createButton.textContent = "Create token";
+  }
 });
 
-void loadPolicies();
+// ---- routing --------------------------------------------------------------------------------
+
+let unmountToken: (() => void) | undefined;
+let homeLoaded = false;
+
+/** Home reads start only when home is shown, so a token page does not queue behind them. */
+function route(): void {
+  unmountToken?.();
+  unmountToken = undefined;
+  const curve = curveFromHash(location.hash);
+  if (curve) {
+    home.hidden = true;
+    tokenView.hidden = false;
+    unmountToken = mountTokenPage(tokenView, curve);
+  } else {
+    tokenView.hidden = true;
+    tokenView.replaceChildren();
+    home.hidden = false;
+    if (!homeLoaded) {
+      homeLoaded = true;
+      // Launches sit at the top and need few reads, so they go first in the shared queue.
+      void loadLaunches();
+      void loadPolicies();
+    } else {
+      void loadLaunches();
+    }
+  }
+  window.scrollTo(0, 0);
+}
+
+window.addEventListener("hashchange", route);
+route();
