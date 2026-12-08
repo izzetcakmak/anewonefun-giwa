@@ -8,7 +8,8 @@
  */
 import { formatEther, parseEther, parseUnits, type Address, type Hex, type PublicClient } from "viem";
 import { getAmmoraV4ConfigAtBlock, parseAmmoraV4ConfigCreatedReceipt } from "@ammora-protocol/sdk";
-import { planOwnPolicy, TEMPLATE, type OwnPolicyPlan } from "./author";
+import { MAX_CLIFF_FEE_BPS, planOwnPolicy, TEMPLATE, type OwnPolicyPlan } from "./author";
+import { POLICY_DEFAULTS, REVENUE_WALLET } from "./anewonefun";
 import { giwaSepolia, launch, reader, readBlockNumber, txUrl } from "./chain";
 import { badge, errorText, fmtUnits, h, short } from "./dom";
 import { connect, onWalletChange, readState, sendReviewed, type WalletState } from "./wallet";
@@ -43,8 +44,11 @@ export function mountOperator(container: HTMLElement): void {
 
   const walletLine = h("p", { class: "status", role: "status" }, "Wallet not connected.");
   const connectButton = h("button", { type: "button" }, "Connect wallet");
-  const supplyInput = h("input", { type: "text", inputmode: "numeric", value: "1000000000", "aria-describedby": "supply-hint" });
-  const thresholdInput = h("input", { type: "text", inputmode: "decimal", value: "0.1", "aria-describedby": "thr-hint" });
+  const supplyInput = h("input", { type: "text", inputmode: "numeric", value: POLICY_DEFAULTS.saleTokens, "aria-describedby": "supply-hint" });
+  const thresholdInput = h("input", { type: "text", inputmode: "decimal", value: POLICY_DEFAULTS.thresholdWeth, "aria-describedby": "thr-hint" });
+  const feeInput = h("input", { type: "text", inputmode: "decimal", value: String(POLICY_DEFAULTS.cliffFeeBps / 100), "aria-describedby": "fee-hint" });
+  const shareInput = h("input", { type: "text", inputmode: "decimal", value: String(POLICY_DEFAULTS.creatorShareOfNonProtocolBps / 100), "aria-describedby": "share-hint" });
+  const revenueInput = h("input", { type: "text", value: REVENUE_WALLET, spellcheck: "false", autocomplete: "off", "aria-describedby": "rev-hint" });
   const previewButton = h("button", { type: "button", class: "primary", disabled: true }, "Preview policy");
   const createButton = h("button", { type: "button", disabled: true }, "Create policy in wallet");
   const status = h("p", { class: "status", role: "status" }, "");
@@ -67,14 +71,16 @@ export function mountOperator(container: HTMLElement): void {
     h(
       "p",
       { class: "sub" },
-      `One-time setup. Derives AnewOneFun's own launch policy from reviewed template #${TEMPLATE.configId}, so the partner fees and LP go to our wallet. Review it here, then approve it in your wallet.`,
+      `One-time setup. Derives AnewOneFun's own launch policy from reviewed template #${TEMPLATE.configId}, so the partner fees and LP go to the revenue wallet. Review it here, then approve it in your wallet.`,
     ),
     h(
       "div",
       { class: "launch" },
       h("label", {}, "Tokens sold on the curve", supplyInput, h("span", { class: "hint", id: "supply-hint" }, "Whole tokens. The graduation pool reserve is added on top.")),
       h("label", {}, "Graduates at (WETH)", thresholdInput, h("span", { class: "hint", id: "thr-hint" }, "Quote collected on the curve before it moves to a pool.")),
-      h("p", { class: "hint full" }, "Owner, partner fee recipient, LP partner and leftover receiver all use the connected wallet."),
+      h("label", {}, "Trading fee on the curve (%)", feeInput, h("span", { class: "hint", id: "fee-hint" }, "Cliff fee before graduation. Template default is 1%.")),
+      h("label", {}, "Creator share of the non-protocol fee (%)", shareInput, h("span", { class: "hint", id: "share-hint" }, "The rest goes to AnewOneFun.")),
+      h("label", { class: "full" }, "Revenue wallet", revenueInput, h("span", { class: "hint", id: "rev-hint" }, "Receives partner fees, the partner LP position and leftover tokens. The connected wallet stays the Config owner.")),
       h("div", { class: "actions full" }, connectButton, previewButton, createButton),
     ),
     walletLine,
@@ -121,8 +127,16 @@ export function mountOperator(container: HTMLElement): void {
     }
   };
 
-  supplyInput.addEventListener("input", invalidatePlan);
-  thresholdInput.addEventListener("input", invalidatePlan);
+  for (const input of [supplyInput, thresholdInput, feeInput, shareInput, revenueInput]) {
+    input.addEventListener("input", invalidatePlan);
+  }
+
+  /** "1.5" (percent) -> 150 basis points, exactly; at most two decimals. */
+  const percentToBps = (text: string, label: string): number => {
+    const value = text.trim();
+    if (!/^\d+(\.\d{1,2})?$/.test(value)) throw new Error(`${label} must be a percentage with at most two decimals, like 1.5`);
+    return Number(parseUnits(value, 2));
+  };
   onWalletChange(() => void syncWallet());
   void syncWallet();
 
@@ -142,10 +156,18 @@ export function mountOperator(container: HTMLElement): void {
     invalidatePlan();
     let saleSupply: bigint;
     let quoteThreshold: bigint;
+    let cliffFeeBps: number;
+    let creatorShareOfNonProtocolBps: number;
+    const revenue = revenueInput.value.trim();
     try {
       if (!/^\d+$/.test(supplyInput.value.trim())) throw new Error("Tokens sold must be a whole number.");
-      if (!/^\d+(\.\d+)?$/.test(thresholdInput.value.trim())) throw new Error("Graduation threshold must be a number like 0.1.");
+      if (!/^\d+(\.\d+)?$/.test(thresholdInput.value.trim())) throw new Error("Graduation threshold must be a number like 1.");
+      if (!/^0x[0-9a-fA-F]{40}$/.test(revenue)) throw new Error("Revenue wallet must be a 0x address.");
       quoteThreshold = parseEther(thresholdInput.value.trim());
+      cliffFeeBps = percentToBps(feeInput.value, "Trading fee");
+      if (cliffFeeBps <= 0 || cliffFeeBps > MAX_CLIFF_FEE_BPS) throw new Error(`Trading fee must be above 0% and at most ${MAX_CLIFF_FEE_BPS / 100}%.`);
+      creatorShareOfNonProtocolBps = percentToBps(shareInput.value, "Creator share");
+      if (creatorShareOfNonProtocolBps > 10_000) throw new Error("Creator share cannot exceed 100%.");
       saleSupply = 0n; // set after the template's decimals are known
     } catch (error) {
       showErrors([errorText(error)]);
@@ -161,11 +183,12 @@ export function mountOperator(container: HTMLElement): void {
       const account = wallet.account;
       plan = planOwnPolicy(template, {
         configOwner: account,
-        partnerRecipient: account,
-        liquidityPartner: account,
-        leftoverReceiver: account,
+        partnerRecipient: revenue,
+        liquidityPartner: revenue,
+        leftoverReceiver: revenue,
         saleSupply,
         quoteThreshold,
+        fees: { cliffFeeBps, creatorShareOfNonProtocolBps },
       });
       renderPlan(plan, Number(template.config.tokenDecimals), block);
 
@@ -188,13 +211,14 @@ export function mountOperator(container: HTMLElement): void {
     const lp = p.config.liquidityDistribution;
     const rows: Array<[string, string]> = [
       ["Template", `#${TEMPLATE.configId} ${short(TEMPLATE.configHash, 10, 8)} (read at block ${block})`],
-      ["Owner and all recipients", p.owner],
+      ["Config owner (signs)", p.owner],
+      ["Revenue wallet", `${p.config.partnerRecipient} (partner fees, partner LP, leftover)`],
       ["Total supply", `${fmtUnits(e.totalSupplyRaw, decimals)} tokens`],
       ["Sold on the curve", `${fmtUnits(e.saleAllocationRaw, decimals)} tokens`],
       ["Reserved for the graduation pool", `${fmtUnits(e.grossMigrationBaseRaw, decimals)} tokens`],
       ["Graduates at", `${formatEther(p.config.migrationQuoteThreshold)} WETH`],
-      ["Cliff fee (from template)", `${p.config.cliffFeeBps / 100}%`],
-      ["Creator share of non-protocol fees", `${p.config.creatorShareOfNonProtocolBps / 100}%`],
+      ["Trading fee on the curve", `${p.config.cliffFeeBps / 100}%`],
+      ["Non-protocol fee split", `creator ${p.config.creatorShareOfNonProtocolBps / 100}% · AnewOneFun ${(10_000 - p.config.creatorShareOfNonProtocolBps) / 100}%`],
       ["Pool fee after graduation", `${p.config.postMigrationFeeBps / 100}%`],
       ["LP locked forever", `partner ${lp.partnerPermanentLockedBps / 100}% · creator ${lp.creatorPermanentLockedBps / 100}%`],
       ["Budget check", p.budget.ok ? "passes: supply covers curve sales plus the reserved pool inventory" : "FAILS"],
