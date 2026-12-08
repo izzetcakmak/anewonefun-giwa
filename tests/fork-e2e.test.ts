@@ -23,6 +23,7 @@ import { CURVE_STATUS, planMigration, planTrade, readCurve, type Side } from "..
 import { planRevoke, planWrap, WETH } from "../src/funding";
 import { planLaunch } from "../src/launch";
 import { findPolicyLaunches } from "../src/launches";
+import { qualifiedEntry, verifyGraduation } from "../src/qualify";
 
 const FORK_RPC = process.env.FORK_RPC;
 const me = TEST_WALLET as Address;
@@ -142,6 +143,12 @@ describe.skipIf(!FORK_RPC)("AnewOneFun on a GIWA Sepolia fork", () => {
     expect(done.state.status).toBe(CURVE_STATUS.MIGRATED);
     expect(done.state.canonicalPool.toLowerCase()).toBe(migrated.canonicalPool.toLowerCase());
     expect(migrated.configId).toBe(ANEWONEFUN_POLICY.configId);
+
+    // 7. The qualification evidence checker accepts this graduation.
+    const evidence = await verifyGraduation(client, curve, start);
+    expect(evidence.canonicalPool.toLowerCase()).toBe(migrated.canonicalPool.toLowerCase());
+    expect(evidence.token.toLowerCase()).toBe(created.token.toLowerCase());
+    console.log(qualifiedEntry(evidence));
 
     console.log(JSON.stringify({
       curve, token: created.token, pool: migrated.canonicalPool,
