@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { AmmoraV4ConfigSnapshot } from "@ammora-protocol/sdk";
 import { planOwnPolicy, TEMPLATE, type OwnPolicyInput } from "../src/author";
+import { POLICY_DEFAULTS, REVENUE_WALLET } from "../src/anewonefun";
 
 // Config #12 as read from the GIWA Sepolia registry; bigints are stored as "123n" strings.
 const fixturePath = fileURLToPath(new URL("./fixtures/config-12.json", import.meta.url));
@@ -74,5 +75,56 @@ describe("AnewOneFun policy authoring", () => {
 
   it("refuses an infeasible curve where the threshold is below the starting price", () => {
     expect(() => planOwnPolicy(template, { ...INPUT, quoteThreshold: 1n })).toThrow();
+  });
+});
+
+describe("AnewOneFun chosen settings", () => {
+  // Owner signs; revenue roles go to the owner wallet. 1B tokens, graduates at 1 WETH, creator 70%.
+  const CHOSEN: OwnPolicyInput = {
+    configOwner: WALLET,
+    partnerRecipient: REVENUE_WALLET,
+    liquidityPartner: REVENUE_WALLET,
+    leftoverReceiver: REVENUE_WALLET,
+    saleSupply: 1_000_000_000_000_000_000n,
+    quoteThreshold: 1_000_000_000_000_000_000n,
+    fees: { creatorShareOfNonProtocolBps: 7000 },
+  };
+
+  it("matches the official fee-config + config-json preview with the template's 1% fee", () => {
+    // npm run launch:fee-config -- document ... ; npm run launch:config-json -- preview ...
+    const plan = planOwnPolicy(template, CHOSEN);
+    expect(plan.reviewHash).toBe("0x13a7f0d2c5ccfda4e32c2402e9bd07a7e083a1e279c095615ebd0444ff5ea604");
+  });
+
+  it("matches the official config-json preview with the cliff fee set to 1.5%", () => {
+    const plan = planOwnPolicy(template, { ...CHOSEN, fees: { creatorShareOfNonProtocolBps: 7000, cliffFeeBps: 150 } });
+    expect(plan.reviewHash).toBe("0x02812509a5b2cf9fc54754444ece030d04e869673a08d08a8750e63527b5961c");
+    expect(plan.config.cliffFeeBps).toBe(150);
+    expect(plan.config.creatorShareOfNonProtocolBps).toBe(7000);
+    expect(plan.config.partnerRecipient).toBe(REVENUE_WALLET);
+    expect(plan.config.liquidityDistribution.partner).toBe(REVENUE_WALLET);
+    expect(plan.config.leftoverReceiver).toBe(REVENUE_WALLET);
+    expect(plan.owner).toBe(WALLET);
+  });
+
+  it("still reserves the graduation inventory at 1 WETH", () => {
+    const plan = planOwnPolicy(template, CHOSEN);
+    expect(plan.config.migrationBaseThreshold).toBe(10_204_081_632_817_289n);
+    expect(plan.config.totalSupply).toBe(1_010_204_081_632_817_289n);
+    expect(plan.budget).toEqual({ ok: true });
+  });
+
+  it("uses the chosen defaults", () => {
+    expect(POLICY_DEFAULTS.cliffFeeBps).toBe(150);
+    expect(POLICY_DEFAULTS.creatorShareOfNonProtocolBps).toBe(7000);
+    expect(POLICY_DEFAULTS.thresholdWeth).toBe("1");
+    expect(POLICY_DEFAULTS.saleTokens).toBe("1000000000");
+  });
+
+  it("rejects fee values outside the allowed ranges", () => {
+    expect(() => planOwnPolicy(template, { ...CHOSEN, fees: { cliffFeeBps: 0 } })).toThrow(/cliffFeeBps/);
+    expect(() => planOwnPolicy(template, { ...CHOSEN, fees: { cliffFeeBps: 1001 } })).toThrow(/cliffFeeBps/);
+    expect(() => planOwnPolicy(template, { ...CHOSEN, fees: { cliffFeeBps: 1.5 } })).toThrow(/cliffFeeBps/);
+    expect(() => planOwnPolicy(template, { ...CHOSEN, fees: { creatorShareOfNonProtocolBps: 10_001 } })).toThrow(/creatorShare/);
   });
 });
