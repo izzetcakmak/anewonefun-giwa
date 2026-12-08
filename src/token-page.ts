@@ -5,13 +5,14 @@
  * exactly the input, and a sent transaction is never resent. The final buy that reaches the end
  * of the curve needs an explicit tick; graduation is its own button and its own transaction.
  */
-import { erc20Abi, type Address, type PublicClient } from "viem";
+import { erc20Abi, formatUnits, type Address, type PublicClient } from "viem";
 import { ammoraLaunchFactoryV4Abi, parseAmmoraV4MigratedReceipt, parseAmmoraV4SwapReceipt } from "@ammora-protocol/sdk";
 import { ANEWONEFUN_POLICY } from "./anewonefun";
 import { addressUrl, launch, readBlockNumber, reader, txUrl } from "./chain";
 import {
   CURVE_STATUS,
   DEFAULT_SLIPPAGE_BPS,
+  graduationBuyInput,
   planMigration,
   planTrade,
   readCurve,
@@ -332,8 +333,26 @@ export function mountTokenPage(container: HTMLElement, curve: Address): () => vo
       return;
     }
     const left = s.migrationQuoteThreshold > s.quoteReserve ? s.migrationQuoteThreshold - s.quoteReserve : 0n;
+    const fillInput = graduationBuyInput(s);
+    const fill = h("button", { type: "button" }, `Fill in a final buy of ${fmtUnits(fillInput, q.decimals, 4)} ${q.symbol}`);
+    fill.disabled = busy || !policyMatches() || fillInput === 0n;
+    fill.addEventListener("click", () => {
+      setSide("buy");
+      amountInput.value = formatUnits(fillInput, q.decimals);
+      // If the wallet is short of WETH, suggest wrapping exactly the difference.
+      const shortfall = balances && balances.weth < fillInput ? fillInput - balances.weth : 0n;
+      wrapInput.value = shortfall > 0n ? formatUnits(shortfall, 18) : "";
+      note(
+        shortfall > 0n
+          ? `Final buy filled in. Wrap ${fmtUnits(shortfall, 18, 4)} ETH first, then get the quote and tick the final-buy box.`
+          : "Final buy filled in. Get the quote, tick the final-buy box, then buy.",
+      );
+      amountInput.focus();
+    });
     graduationBox.replaceChildren(
       h("p", {}, `Graduates when ${fmtUnits(s.migrationQuoteThreshold, q.decimals)} ${q.symbol} has been raised; about ${fmtSig(left, q.decimals)} ${q.symbol} to go before fees. The buy that reaches it uses only what is needed and returns the rest. Graduation is then a separate transaction.`),
+      h("div", { class: "actions" }, fill),
+      h("p", { class: "status" }, "The amount includes the trading fee and a 3% margin. Whatever the curve does not need comes back in the same transaction."),
     );
   }
 
