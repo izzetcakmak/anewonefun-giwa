@@ -4,4 +4,5 @@ dist/
 .env.*
 !.env.example
 *.log
+.claude/
 .DS_Store
