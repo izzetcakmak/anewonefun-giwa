@@ -59,7 +59,9 @@ export function toLaunchRecords(logs: readonly LaunchCreatedLog[]): LaunchRecord
   return records.sort((a, b) => (a.block === b.block ? 0 : a.block > b.block ? -1 : 1));
 }
 
-const CHUNK = 20_000n;
+/** The public GIWA Sepolia RPC refuses eth_getLogs over 10,000 blocks; stay well inside it. */
+export const LOG_CHUNK = 9_000n;
+const CHUNK = LOG_CHUNK;
 const CACHE_KEY = "anewonefun.launchScan.v1";
 
 interface ScanCache {
@@ -93,15 +95,22 @@ function saveCache(scannedTo: bigint, records: readonly LaunchRecord[]): void {
   }
 }
 
-async function scan(client: PublicClient, fromBlock: bigint, toBlock: bigint, curve?: Address): Promise<LaunchRecord[]> {
+/** Inclusive [from, to] windows of at most `size` blocks. */
+export function chunkRange(fromBlock: bigint, toBlock: bigint, size: bigint = CHUNK): Array<readonly [bigint, bigint]> {
+  const windows: Array<readonly [bigint, bigint]> = [];
+  for (let start = fromBlock; start <= toBlock; start += size) {
+    windows.push([start, start + size - 1n < toBlock ? start + size - 1n : toBlock]);
+  }
+  return windows;
+}
+
+async function scan(client: PublicClient, fromBlock: bigint, toBlock: bigint): Promise<LaunchRecord[]> {
   const found: LaunchRecord[] = [];
-  for (let start = fromBlock; start <= toBlock; start += CHUNK) {
-    const end = start + CHUNK - 1n < toBlock ? start + CHUNK - 1n : toBlock;
+  for (const [start, end] of chunkRange(fromBlock, toBlock)) {
     const logs = await client.getContractEvents({
       address: launch.factory,
       abi: ammoraLaunchFactoryV4Abi,
       eventName: "LaunchCreated",
-      ...(curve ? { args: { curve } } : {}),
       fromBlock: start,
       toBlock: end,
     });
@@ -122,12 +131,4 @@ export async function findPolicyLaunches(client: PublicClient, toBlock: bigint):
   );
   saveCache(toBlock > (cache?.scannedTo ?? 0n) ? toBlock : (cache?.scannedTo ?? toBlock), records);
   return records;
-}
-
-/** The creation event for one curve, if it was launched on the AnewOneFun policy. */
-export async function findLaunch(client: PublicClient, curve: Address, toBlock: bigint): Promise<LaunchRecord | undefined> {
-  const cached = loadCache()?.records.find((r) => same(r.curve, curve));
-  if (cached) return cached;
-  const [record] = await scan(client, ANEWONEFUN_POLICY.createdBlock, toBlock, curve);
-  return record;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ANEWONEFUN_POLICY } from "../src/anewonefun";
-import { toLaunchRecords, type LaunchCreatedLog } from "../src/launches";
+import { chunkRange, LOG_CHUNK, toLaunchRecords, type LaunchCreatedLog } from "../src/launches";
 
 const TOKEN = "0x00000000000000000000000000000000000000a1" as const;
 const CURVE = "0x00000000000000000000000000000000000000c1" as const;
@@ -20,6 +20,23 @@ const log = (over: Partial<LaunchCreatedLog["args"]> = {}, blockNumber: bigint |
   },
   blockNumber,
   transactionHash: TX,
+});
+
+describe("log windows", () => {
+  it("never asks the RPC for more than 10,000 blocks at once", () => {
+    const windows = chunkRange(43_409_543n, 43_409_543n + 50_000n);
+    for (const [from, to] of windows) expect(to - from + 1n).toBeLessThanOrEqual(LOG_CHUNK);
+    expect(LOG_CHUNK).toBeLessThanOrEqual(10_000n);
+  });
+
+  it("covers the range exactly, with no gap or overlap", () => {
+    const windows = chunkRange(100n, 20_123n, 9_000n);
+    expect(windows[0]?.[0]).toBe(100n);
+    expect(windows.at(-1)?.[1]).toBe(20_123n);
+    for (let i = 1; i < windows.length; i++) expect(windows[i]?.[0]).toBe((windows[i - 1]?.[1] ?? 0n) + 1n);
+    expect(chunkRange(5n, 5n)).toEqual([[5n, 5n]]);
+    expect(chunkRange(6n, 5n)).toEqual([]);
+  });
 });
 
 describe("launch filter", () => {
