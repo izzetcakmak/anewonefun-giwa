@@ -162,18 +162,49 @@ export function curveClient(client: PublicClient, curve: Address): AmmoraV4Launc
   return new AmmoraV4LaunchCurveClient(client, curve, { launchFactory: launch.factory, feePolicy: launch.feePolicy });
 }
 
-async function tokenInfo(client: PublicClient, token: Address, blockNumber: bigint): Promise<TokenInfo> {
-  const read = <F extends "name" | "symbol" | "decimals">(functionName: F) =>
-    client.readContract({ address: token, abi: erc20Abi, functionName, blockNumber });
-  const name = await read("name");
-  const symbol = await read("symbol");
-  const decimals = await read("decimals");
-  return { name, symbol, decimals: Number(decimals) };
+/**
+ * Remember a read that can never change, keyed by address. A failed read is forgotten so the
+ * next call tries again instead of replaying the error.
+ */
+function onceFor<T>(cache: Map<string, Promise<T>>, key: Address, read: () => Promise<T>): Promise<T> {
+  const id = key.toLowerCase();
+  let entry = cache.get(id);
+  if (!entry) {
+    entry = read().catch((error: unknown) => {
+      cache.delete(id);
+      throw error;
+    });
+    cache.set(id, entry);
+  }
+  return entry;
+}
+
+/** Launch tokens and WETH fix their name, symbol and decimals at deployment. */
+const tokenInfos = new Map<string, Promise<TokenInfo>>();
+function tokenInfo(client: PublicClient, token: Address, blockNumber: bigint): Promise<TokenInfo> {
+  return onceFor(tokenInfos, token, async () => {
+    const read = <F extends "name" | "symbol" | "decimals">(functionName: F) =>
+      client.readContract({ address: token, abi: erc20Abi, functionName, blockNumber });
+    const [name, symbol, decimals] = await Promise.all([read("name"), read("symbol"), read("decimals")]);
+    return { name, symbol, decimals: Number(decimals) };
+  });
+}
+
+/** The factory writes curve → token once, when the launch is created. */
+const curveTokens = new Map<string, Promise<Address>>();
+function tokenForCurve(client: PublicClient, curve: Address, blockNumber: bigint): Promise<Address> {
+  return onceFor(curveTokens, curve, async () => {
+    const token = await client.readContract({ address: launch.factory, abi: ammoraLaunchFactoryV4Abi, functionName: "tokenForCurve", args: [curve], blockNumber });
+    // Not cached: the launch may simply be newer than this block.
+    if (BigInt(token) === 0n) throw new Error("The factory does not map this curve to a token at this block.");
+    return token;
+  });
 }
 
 /**
  * Read one launch at one block. The SDK proves the curve came from the reviewed factory with the
- * reviewed fee policy; this also checks the factory maps the curve to the same token.
+ * reviewed fee policy; this also checks the factory maps the curve to the same token. Reads that
+ * cannot change are made once per session; everything else is read at `block` each time.
  */
 export async function readCurve(client: PublicClient, curve: Address, block: bigint): Promise<CurveView> {
   await verifyCore(client, block);
@@ -182,18 +213,14 @@ export async function readCurve(client: PublicClient, curve: Address, block: big
   if (!same(state.feePolicy, launch.feePolicy) || state.feePolicyVersion !== AMMORA_FEE_POLICY_VERSION) {
     throw new Error("This curve is not bound to the reviewed fee policy.");
   }
-  const token = await client.readContract({
-    address: launch.factory,
-    abi: ammoraLaunchFactoryV4Abi,
-    functionName: "tokenForCurve",
-    args: [curve],
-    blockNumber: block,
-  });
+  const [token, base, quote, totalSupply, progress] = await Promise.all([
+    tokenForCurve(client, curve, block),
+    tokenInfo(client, state.baseToken, block),
+    tokenInfo(client, state.quoteToken, block),
+    client.readContract({ address: state.baseToken, abi: erc20Abi, functionName: "totalSupply", blockNumber: block }),
+    sdk.getMigrationProgressAtBlock(block),
+  ]);
   if (!same(token, state.baseToken)) throw new Error("The factory does not map this curve to its token.");
-  const base = await tokenInfo(client, state.baseToken, block);
-  const quote = await tokenInfo(client, state.quoteToken, block);
-  const totalSupply = await client.readContract({ address: state.baseToken, abi: erc20Abi, functionName: "totalSupply", blockNumber: block });
-  const progress = await sdk.getMigrationProgressAtBlock(block);
   return { curve, block, state, base, quote, progressBps: progress.progressBps, totalSupply };
 }
 

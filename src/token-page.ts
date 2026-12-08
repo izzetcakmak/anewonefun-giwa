@@ -211,11 +211,13 @@ export function mountTokenPage(container: HTMLElement, curve: Address): () => vo
 
   async function readBalances(c: PublicClient, account: Address, v: CurveView): Promise<Balances> {
     const at = { blockNumber: v.block };
-    const eth = await c.getBalance({ address: account, ...at });
-    const weth = await c.readContract({ address: v.state.quoteToken, abi: erc20Abi, functionName: "balanceOf", args: [account], ...at });
-    const token = await c.readContract({ address: v.state.baseToken, abi: erc20Abi, functionName: "balanceOf", args: [account], ...at });
-    const wethAllowance = await c.readContract({ address: v.state.quoteToken, abi: erc20Abi, functionName: "allowance", args: [account, curve], ...at });
-    const tokenAllowance = await c.readContract({ address: v.state.baseToken, abi: erc20Abi, functionName: "allowance", args: [account, curve], ...at });
+    const [eth, weth, token, wethAllowance, tokenAllowance] = await Promise.all([
+      c.getBalance({ address: account, ...at }),
+      c.readContract({ address: v.state.quoteToken, abi: erc20Abi, functionName: "balanceOf", args: [account], ...at }),
+      c.readContract({ address: v.state.baseToken, abi: erc20Abi, functionName: "balanceOf", args: [account], ...at }),
+      c.readContract({ address: v.state.quoteToken, abi: erc20Abi, functionName: "allowance", args: [account, curve], ...at }),
+      c.readContract({ address: v.state.baseToken, abi: erc20Abi, functionName: "allowance", args: [account, curve], ...at }),
+    ]);
     return { eth, weth, token, wethAllowance, tokenAllowance };
   }
 
@@ -460,10 +462,10 @@ export function mountTokenPage(container: HTMLElement, curve: Address): () => vo
 
   /** A fresh confirmed block, the view at it, and that block's timestamp for the deadline. */
   async function freshPlan(c: PublicClient, account: Address): Promise<{ result: Awaited<ReturnType<typeof planTrade>> }> {
-    const block = await readBlockNumber(c);
-    view = await readCurve(c, curve, block);
-    const { timestamp } = await c.getBlock({ blockNumber: block });
     const { amountIn, slippageBps } = readTradeInputs();
+    const block = await readBlockNumber(c);
+    const [fresh, { timestamp }] = await Promise.all([readCurve(c, curve, block), c.getBlock({ blockNumber: block })]);
+    view = fresh;
     const result = await planTrade(c, view, { side, amountIn, recipient: account, slippageBps, finalBuyAccepted: finalCheck.checked }, timestamp);
     return { result };
   }
