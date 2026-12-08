@@ -274,13 +274,14 @@ export async function recentSwaps(client: PublicClient, curves: readonly Address
   }
   const unique = new Map<string, SwapPoint>();
   for (const point of [...kept, ...found]) {
-    if (point.block < from || point.block > head) continue;
-    unique.set(`${point.block}:${point.logIndex}`, point);
+    if (point.block >= from) unique.set(`${point.block}:${point.logIndex}`, point);
   }
   const points = [...unique.values()].sort(byOrder);
+  // A lagging RPC replica can report a head below what the cache already covers. Keep the newer
+  // swaps in the cache (they were scanned) and only hide them from this answer.
   const scannedTo = reusable && cache.scannedTo > head ? cache.scannedTo : head;
   saveSwapCache(scannedTo, wanted, points);
-  return points;
+  return points.filter((point) => point.block <= head);
 }
 
 /** Join snapshots with the day's swaps and the price the day opened at. */
