@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getAmmoraV4ConfigAtBlock, getAmmoraV4NextConfigId } from "@ammora-protocol/sdk";
 import { launch, reader, readBlockNumber } from "../src/chain";
 import { loadConfigs, toRow } from "../src/configs";
+import { planOwnPolicy, TEMPLATE } from "../src/author";
 
 /**
  * Reads the real GIWA Sepolia registry. Off by default so the normal test run stays offline:
@@ -21,6 +22,25 @@ describe.skipIf(!process.env.LIVE)("live GIWA Sepolia reads", () => {
     expect(row.hash.toLowerCase()).toBe("0x6048908774397e0691bb0e19f72dabb790eb0d892d6081d3622b39e7f738e667");
     expect(row.verdict.status).toBe("blocked");
   }, 120_000);
+
+  it("simulates creating AnewOneFun's own policy as the test wallet (no key, eth_call only)", async () => {
+    const client = await reader();
+    const block = await readBlockNumber(client);
+    const template = await getAmmoraV4ConfigAtBlock(client, launch.configRegistry, TEMPLATE.configId, block);
+    const wallet = "0x9b03cC56924a690D849309C8530d6dAcCbCDC3f4";
+    const plan = planOwnPolicy(template, {
+      configOwner: wallet,
+      partnerRecipient: wallet,
+      liquidityPartner: wallet,
+      leftoverReceiver: wallet,
+      saleSupply: 1_000_000_000_000_000_000n,
+      quoteThreshold: 100_000_000_000_000_000n,
+    });
+    // Same bytes as the official CLI preview, now against the live template.
+    expect(plan.reviewHash).toBe("0xc2f4b021ff9d8d4c6bfe6007a5516b5f5829542e5069abccb58181419fef5119");
+    // Throws if the registry would revert for this caller.
+    await client.call({ account: wallet, to: plan.transaction.to, data: plan.transaction.data, value: plan.transaction.value });
+  }, 180_000);
 
   it("offers nothing for real creation until a policy has been qualified", async () => {
     const client = await reader();
