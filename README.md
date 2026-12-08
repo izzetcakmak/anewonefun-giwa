@@ -13,6 +13,17 @@ LIVE=1 npm test    # also reads the real GIWA Sepolia registry (slow: the public
 npm run build
 ```
 
+End-to-end on a local fork (needs [Foundry](https://getfoundry.sh/) `anvil`; nothing reaches the
+real chain, the test wallet is impersonated on the fork only):
+
+```bash
+anvil --fork-url https://sepolia-rpc.giwa.io --chain-id 91342 --port 8547
+FORK_RPC=http://127.0.0.1:8547 npx vitest run tests/fork-e2e.test.ts
+```
+
+It launches on Config #177, wraps ETH, buys, sells half, takes the final buy (consumes only what
+the curve needs and returns the rest), revokes the leftover allowance and graduates to the pool.
+
 Node 22 or newer. No private key is needed to read policies or preview a launch.
 
 ## How it keeps launches safe
@@ -53,6 +64,30 @@ byte for byte. The policy is live as **Config #177** (hash `0x50cca151…3601`, 
 `LIVE=1 npx vitest run tests/live-policy.test.ts` re-encodes the stored Config and checks it
 against the plan. It is not "qualified" yet: that needs a test launch through graduation.
 
+## Trading and graduation
+
+Each launch has a page at `#/token/<curve>`. Every read is pinned to one confirmed block
+(head − 12), the curve is proven against the reviewed factory and fee policy, and the factory must
+map the curve to the same token.
+
+- **WETH**: the curve trades WETH (an ERC-20). The page wraps ETH with `deposit()` and always
+  leaves 0.0005 ETH for gas; unwrapping is there too.
+- **Buy / sell**: an exact-input quote at the confirmed block, a minimum output from the chosen
+  slippage (default 1%, max 10%), a 20-minute deadline from that block's timestamp. Right before
+  signing the plan is rebuilt at a fresh block and refused if the kind of fill changed.
+- **Approvals** are exactly the input, to the curve, never unlimited. Leftovers (after a final
+  buy) show a one-click revoke.
+- **Final buy**: a buy that reaches the end of the curve uses only what it needs and returns the
+  rest. It is held until the person ticks that they accept it.
+- **Graduation** is its own permissionless transaction, offered once a confirmed block shows the
+  curve as ready, simulated at that block, and checked against the curve state after it lands.
+- **Sending**: refused while the wallet has a pending transaction, simulated, signed once, and
+  confirmed after 13 blocks on the canonical chain. Nothing is ever resent; if confirmation fails
+  the hash stays on screen.
+
+Until Config #177 is qualified, only the operator wallets (the owner and the team test wallet) get
+a signable "test launch" plan on it; everyone else sees the review-only plan.
+
 ## Token images
 
 The launch form takes the image straight from the device. It is checked by its first bytes
@@ -69,13 +104,19 @@ involved. Walrus Testnet can reset, so images are not guaranteed to outlive it.
 | `src/configs.ts` | Reads configs from the registry and attaches a policy verdict |
 | `src/policy.ts` | Blocked identities, graduation budget invariants, verdicts |
 | `src/qualified.ts` | The reviewed policies allowed for real creation (currently none) |
-| `src/launch.ts` | Builds the unsigned creation transaction, never signs |
-| `src/main.ts` | The UI (all chain and user text is inserted as text, never as HTML) |
+| `src/launch.ts` | Builds the unsigned creation transaction (live / operator test / demo), never signs |
+| `src/curve.ts` | Block-pinned curve reads, trade plans, fill rules, graduation plan |
+| `src/funding.ts` | ETH ⇄ WETH and allowance-revoke plans |
+| `src/tx.ts` | The one send path: pending check, simulate, sign once, confirm |
+| `src/launches.ts` | AnewOneFun launches from `LaunchCreated`, in 9,000-block windows |
+| `src/token-page.ts` | The token page |
+| `src/main.ts` | Home, launch form and routing (all chain and user text is inserted as text) |
 
 ## Status
 
-Done: live registry reads, policy gate, unsigned launch plan preview, own-policy authoring with
-wallet signing (operator panel), tests.
+Done: live registry reads, policy gate, own policy (Config #177) created and verified on chain,
+Walrus token images, operator test launch, buy/sell with ETH → WETH, final-buy handling,
+graduation, launches list, unit tests and a fork end-to-end test.
 
-Next: create the policy on chain, qualify it with a test launch through graduation, then buy/sell
-with SDK quotes (including ETH → WETH wrapping) and the graduation view.
+Next: take a real launch on Config #177 through graduation on GIWA Sepolia and record it in
+`src/qualified.ts`; then the public form signs on it too.
