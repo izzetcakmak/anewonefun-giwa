@@ -101,8 +101,14 @@ export function mountTokenPage(container: HTMLElement, curve: Address): () => vo
   tradeBox.hidden = true;
   fundingBox.hidden = true;
   const graduationBox = h("div", { class: "graduation" });
-  const log = h("ol", { class: "log", "aria-live": "polite" });
-  const errors = h("div", { class: "errors", role: "alert", hidden: true });
+  const log = h("ol", { class: "log" });
+  /** Pinned to the bottom of the screen, so the current step and any error are always in view. */
+  const activityText = h("div", { class: "activitytext" });
+  const activityClose = h("button", { type: "button", class: "activityclose", "aria-label": "Dismiss" }, "×");
+  const activity = h("div", { class: "activity", role: "status", "aria-live": "polite", hidden: true }, activityText, activityClose);
+  activityClose.addEventListener("click", () => {
+    activity.hidden = true;
+  });
 
   container.replaceChildren(
     h("p", { class: "back" }, h("a", { href: "#/" }, "← All launches")),
@@ -119,19 +125,31 @@ export function mountTokenPage(container: HTMLElement, curve: Address): () => vo
       fundingBox,
     ),
     h("section", { class: "panel", "aria-labelledby": "grad-h" }, h("h2", { id: "grad-h" }, "Graduation"), graduationBox),
-    errors,
     h("section", { class: "panel", "aria-labelledby": "log-h" }, h("h2", { id: "log-h" }, "This session"), log),
+    activity,
   );
 
   // ---- helpers -------------------------------------------------------------------------------
 
-  const showErrors = (list: readonly string[]): void => {
-    errors.replaceChildren(h("ul", {}, ...list.map((e) => h("li", {}, e))));
-    errors.hidden = list.length === 0;
+  const say = (kind: "info" | "error" | "working", ...parts: Array<string | Node>): void => {
+    activity.className = `activity ${kind}`;
+    activityText.replaceChildren(...parts);
+    activity.hidden = false;
   };
 
+  const showErrors = (list: readonly string[]): void => {
+    if (list.length === 0) {
+      if (activity.classList.contains("error")) activity.hidden = true;
+      return;
+    }
+    say("error", list.join(" "));
+  };
+
+  /** Record a step in the session log and show it in the pinned bar. */
   const note = (...parts: Array<string | Node>): void => {
-    log.prepend(h("li", {}, ...parts));
+    const item = h("li", {}, ...parts);
+    log.prepend(item);
+    say(busy ? "working" : "info", ...Array.from(item.childNodes, (node) => node.cloneNode(true)));
   };
 
   const onStep = (step: SendStep): void => {
@@ -141,16 +159,17 @@ export function mountTokenPage(container: HTMLElement, curve: Address): () => vo
     else note(`${step.label}: confirmed in block ${step.block}.`);
   };
 
+  /** Set while the bar shows why the last action failed, so a later read error adds to it instead of hiding it. */
+  let actionFailed = false;
+
   const reportFailure = (label: string, error: unknown): void => {
-    if (error instanceof SentButUnconfirmed) {
-      errors.replaceChildren(
-        h("p", {}, error.message, " "),
-        h("p", {}, "Open ", h("a", { href: txUrl(error.hash), rel: "noopener noreferrer" }, "the transaction"), " and wait for it before doing anything else. It will not be resent."),
-      );
-      errors.hidden = false;
-      return;
-    }
-    showErrors([`${label}: ${errorText(error)}`]);
+    const parts: Array<Node | string> =
+      error instanceof SentButUnconfirmed
+        ? [`${error.message} Open `, h("a", { href: txUrl(error.hash), rel: "noopener noreferrer" }, "the transaction"), " and wait for it before doing anything else. It will not be resent."]
+        : [`${label} failed: ${errorText(error)}`];
+    log.prepend(h("li", { class: "err" }, ...parts));
+    say("error", ...parts.map((part) => (typeof part === "string" ? part : part.cloneNode(true))));
+    actionFailed = true;
   };
 
   /**
@@ -159,10 +178,21 @@ export function mountTokenPage(container: HTMLElement, curve: Address): () => vo
    */
   const policyMatches = (): boolean => view?.state.configId === ANEWONEFUN_POLICY.configId;
 
+  const sideLabel = (): string => (side === "buy" ? "Buy" : "Sell");
+
+  /** The send button is only prominent when a reviewed quote is on screen and nothing is running. */
+  const refreshSend = (): void => {
+    const ready = Boolean(shown) && !busy;
+    sendButton.disabled = !ready;
+    sendButton.classList.toggle("primary", ready);
+    quoteButton.classList.toggle("primary", !shown);
+    sendButton.textContent = busy ? "Working…" : shown?.finalBuy ? "Final buy" : sideLabel();
+  };
+
   const invalidateQuote = (): void => {
     shown = undefined;
-    sendButton.disabled = true;
     quoteBox.hidden = true;
+    refreshSend();
   };
 
   const setSide = (next: Side): void => {
@@ -171,7 +201,6 @@ export function mountTokenPage(container: HTMLElement, curve: Address): () => vo
     sellTab.classList.toggle("on", side === "sell");
     buyTab.setAttribute("aria-pressed", String(side === "buy"));
     sellTab.setAttribute("aria-pressed", String(side === "sell"));
-    sendButton.textContent = side === "buy" ? "Buy" : "Sell";
     amountHint.textContent = side === "buy" ? "WETH to spend." : `${view?.base.symbol ?? "Tokens"} to sell.`;
     finalBox.hidden = true;
     finalCheck.checked = false;
@@ -225,7 +254,9 @@ export function mountTokenPage(container: HTMLElement, curve: Address): () => vo
     } catch (error) {
       if (!alive) return;
       asOf.textContent = "";
-      showErrors([`Could not read this launch: ${errorText(error)}`]);
+      const text = `Could not read this launch: ${errorText(error)}`;
+      if (actionFailed && !activity.hidden) activityText.append(h("br"), text);
+      else showErrors([text]);
     } finally {
       refreshButton.disabled = false;
     }
@@ -260,7 +291,12 @@ export function mountTokenPage(container: HTMLElement, curve: Address): () => vo
     const rows: Array<[string, string | Node]> = [
       ["Price", `${fmtSig(price, q.decimals + 18)} ${q.symbol}`],
       ["Market cap", `${fmtSig(marketCap, q.decimals + 18)} ${q.symbol}`],
-      ["Raised", `${fmtSig(s.quoteReserve, q.decimals)} / ${fmtUnits(s.migrationQuoteThreshold, q.decimals)} ${q.symbol} (${pct.toFixed(2)}%)`],
+      [
+        "Raised",
+        s.status === CURVE_STATUS.MIGRATED
+          ? `Graduated. The raised ${q.symbol} now sits in the pool.`
+          : `${fmtSig(s.quoteReserve, q.decimals)} / ${fmtUnits(s.migrationQuoteThreshold, q.decimals)} ${q.symbol} (${pct.toFixed(2)}%)`,
+      ],
       ["Trading fee now", `${s.currentFeeBps / 100}%`],
       ["Token", h("a", { href: addressUrl(s.baseToken), rel: "noopener noreferrer" }, short(s.baseToken))],
       ["Curve", h("a", { href: addressUrl(v.curve), rel: "noopener noreferrer" }, short(v.curve))],
@@ -276,6 +312,7 @@ export function mountTokenPage(container: HTMLElement, curve: Address): () => vo
     tradeBox.hidden = !tradable;
     fundingBox.hidden = !tradable;
     quoteButton.disabled = busy || !tradable || !getWallet();
+    refreshSend();
   }
 
   function renderWallet(): void {
@@ -345,7 +382,7 @@ export function mountTokenPage(container: HTMLElement, curve: Address): () => vo
       note(
         shortfall > 0n
           ? `Final buy filled in. Wrap ${fmtUnits(shortfall, 18, 4)} ETH first, then get the quote and tick the final-buy box.`
-          : "Final buy filled in. Get the quote, tick the final-buy box, then buy.",
+          : "Final buy filled in. Get the quote, tick the final-buy box, then press Final buy.",
       );
       amountInput.focus();
     });
@@ -395,7 +432,9 @@ export function mountTokenPage(container: HTMLElement, curve: Address): () => vo
       return;
     }
     busy = true;
+    actionFailed = false;
     showErrors([]);
+    refreshSend();
     render();
     try {
       await action(await getClient(), wallet.account);
@@ -403,6 +442,7 @@ export function mountTokenPage(container: HTMLElement, curve: Address): () => vo
       reportFailure(label, error);
     } finally {
       busy = false;
+      if (activity.classList.contains("working")) activity.classList.replace("working", "info");
       invalidateQuote();
       await load();
     }
@@ -434,18 +474,24 @@ export function mountTokenPage(container: HTMLElement, curve: Address): () => vo
     showErrors([]);
     invalidateQuote();
     quoteButton.disabled = true;
+    quoteButton.textContent = "Quoting…";
     try {
       readTradeInputs();
+      say("working", "Getting a quote at a fresh confirmed block…");
       const { result } = await freshPlan(await getClient(), wallet.account);
       if (result.ok) {
         shown = result.plan;
         renderQuote(result.plan);
-        sendButton.disabled = false;
+        refreshSend();
+        say("info", `Quote ready. Review it, then press ${sendButton.textContent}.`);
       } else {
         if (result.needsFinalBuyConsent && result.fill && view) {
           finalBox.hidden = false;
           (finalBox.lastElementChild as HTMLElement).textContent =
-            `This is the final buy. It uses about ${fmtSig(result.fill.consumedAmountIn, view.quote.decimals)} ${view.quote.symbol} and returns ${fmtSig(result.fill.refundableAmountIn, view.quote.decimals)} ${view.quote.symbol}. After it, the launch is ready to graduate. Tick to continue, then get the quote again.`;
+            `This is the final buy. It uses about ${fmtSig(result.fill.consumedAmountIn, view.quote.decimals)} ${view.quote.symbol} and returns ${fmtSig(result.fill.refundableAmountIn, view.quote.decimals)} ${view.quote.symbol}. After it, the launch is ready to graduate. Tick the box to get the final quote.`;
+          say("info", "This buy finishes the curve. Tick the final-buy box to continue.");
+        } else {
+          say("error", result.reason);
         }
         renderQuote(undefined, result.reason);
       }
@@ -454,6 +500,7 @@ export function mountTokenPage(container: HTMLElement, curve: Address): () => vo
       showErrors([errorText(error)]);
     } finally {
       quoteButton.disabled = busy || !getWallet();
+      quoteButton.textContent = "Get quote";
     }
   }
 
@@ -462,6 +509,7 @@ export function mountTokenPage(container: HTMLElement, curve: Address): () => vo
     if (!reviewed) return;
     await run(reviewed.side === "buy" ? "Buy" : "Sell", async (c, account) => {
       // Re-plan at a fresh block; refuse if the kind of fill changed since the person looked.
+      note("Re-checking the quote at a fresh confirmed block. Your wallet opens next.");
       const { result } = await freshPlan(c, account);
       if (!result.ok) throw new Error(result.reason);
       const plan = result.plan;
@@ -488,12 +536,14 @@ export function mountTokenPage(container: HTMLElement, curve: Address): () => vo
         `${label} done: paid ${fmtSig(swap.consumedAmountIn, inDec)}, received ${fmtSig(swap.amountOut, outDec)}`,
         swap.amountLeft > 0n ? `, returned ${fmtSig(swap.amountLeft, inDec)}.` : ".",
       );
-      if (swap.amountLeft > 0n) note("Part of the approval is unused. Revoke it from the wallet box.");
+      if (plan.finalBuy) note("The curve is full. Next: revoke the unused approval above, then press Graduate to pool.");
+      else if (swap.amountLeft > 0n) note("Part of the approval is unused. Revoke it from the wallet box.");
     });
   }
 
   async function graduate(): Promise<void> {
     await run("Graduate", async (c, account) => {
+      note("Checking at a fresh confirmed block that the curve is ready. Your wallet opens next.");
       const block = await readBlockNumber(c);
       view = await readCurve(c, curve, block);
       const plan = await planMigration(c, view, account);
@@ -526,7 +576,11 @@ export function mountTokenPage(container: HTMLElement, curve: Address): () => vo
   buyTab.addEventListener("click", () => setSide("buy"));
   sellTab.addEventListener("click", () => setSide("sell"));
   for (const input of [amountInput, slippageInput]) input.addEventListener("input", invalidateQuote);
-  finalCheck.addEventListener("change", invalidateQuote);
+  finalCheck.addEventListener("change", () => {
+    invalidateQuote();
+    // Ticking is the consent the quote was waiting for, so ask again straight away.
+    if (finalCheck.checked && !busy) void quote();
+  });
   quoteButton.addEventListener("click", () => void quote());
   sendButton.addEventListener("click", () => void trade());
   wrapButton.addEventListener("click", () => void fund("wrap"));
