@@ -42,6 +42,32 @@ export interface OwnPolicyInput {
   readonly saleSupply: bigint;
   /** Quote (WETH, raw wei) collected when the curve graduates. */
   readonly quoteThreshold: bigint;
+  /**
+   * Optional fee overrides. Unset fields keep the template's values.
+   * creatorShareOfNonProtocolBps is the official fee-config knob; cliffFeeBps is applied to the full
+   * config document the same way and was checked with the official `launch:config-json preview`.
+   */
+  readonly fees?: {
+    readonly cliffFeeBps?: number;
+    readonly creatorShareOfNonProtocolBps?: number;
+  };
+}
+
+/** Upper bound we allow for the curve's trading fee. The registry has its own checks on top. */
+export const MAX_CLIFF_FEE_BPS = 1000;
+
+function checkFees(fees: OwnPolicyInput["fees"]): void {
+  if (!fees) return;
+  const { cliffFeeBps, creatorShareOfNonProtocolBps } = fees;
+  if (cliffFeeBps !== undefined && (!Number.isInteger(cliffFeeBps) || cliffFeeBps <= 0 || cliffFeeBps > MAX_CLIFF_FEE_BPS)) {
+    throw new Error(`cliffFeeBps must be an integer from 1 to ${MAX_CLIFF_FEE_BPS}`);
+  }
+  if (
+    creatorShareOfNonProtocolBps !== undefined &&
+    (!Number.isInteger(creatorShareOfNonProtocolBps) || creatorShareOfNonProtocolBps < 0 || creatorShareOfNonProtocolBps > 10_000)
+  ) {
+    throw new Error("creatorShareOfNonProtocolBps must be an integer from 0 to 10000");
+  }
 }
 
 export interface Economics {
@@ -160,12 +186,18 @@ export function planOwnPolicy(template: AmmoraV4ConfigSnapshot, input: OwnPolicy
   const lpPartner = role("liquidityPartner", input.liquidityPartner);
   const leftover = role("leftoverReceiver", input.leftoverReceiver);
 
+  checkFees(input.fees);
+
   const derived = deriveFromTemplate(template, input.saleSupply, input.quoteThreshold);
   const config: AmmoraV4Config = {
     ...derived.config,
     partnerRecipient: partner,
     leftoverReceiver: leftover,
     liquidityDistribution: { ...derived.config.liquidityDistribution, partner: lpPartner },
+    ...(input.fees?.cliffFeeBps !== undefined ? { cliffFeeBps: input.fees.cliffFeeBps } : {}),
+    ...(input.fees?.creatorShareOfNonProtocolBps !== undefined
+      ? { creatorShareOfNonProtocolBps: input.fees.creatorShareOfNonProtocolBps }
+      : {}),
   };
   assertAmmoraV4Config(config, derived.curve);
 
