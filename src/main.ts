@@ -87,7 +87,7 @@ const home = h(
     "section",
     { class: "panel", "aria-labelledby": "pol-h" },
     h("h2", { id: "pol-h" }, "Launch policies"),
-    h("p", { class: "sub" }, "Read live from the Ammora config registry. A policy is only offered for real creation after it has been taken through graduation."),
+    h("p", { class: "sub" }, `Read live from the Ammora config registry. Launches here always use the ${BRAND} policy; other configs are listed for transparency only.`),
     h("div", { class: "tablewrap" }, table),
     tableStatus,
   ),
@@ -169,27 +169,29 @@ function addRow(row: ConfigRow): void {
   refreshPolicySelect();
 }
 
+/**
+ * The launch form only ever offers AnewOneFun's own policy. Other registry configs stay visible in
+ * the table below for transparency, but this launchpad does not launch on them.
+ */
 function refreshPolicySelect(): void {
-  const previous = policySelect.value;
+  const ours = [...rows.values()].filter((row) => isAnewOneFunPolicy(row.identity));
+  if (ours.length === 0) return; // still reading; the placeholder option stays
   policySelect.replaceChildren();
-  const sorted = [...rows.values()].sort((a, b) => (a.id < b.id ? 1 : -1));
-  for (const row of sorted) {
+  for (const row of ours) {
     const label =
       row.verdict.status === "blocked" ? "blocked"
       : !row.enabled ? "disabled"
-      : row.verdict.status === "qualified" ? "qualified"
-      : isAnewOneFunPolicy(row.identity) ? `${BRAND}, operator test only`
-      : "demo only";
+      : row.verdict.status === "qualified" ? "open to everyone"
+      : "operator test launches only";
     const option = h(
       "option",
       { value: row.id.toString(), disabled: row.verdict.status === "blocked" || !row.enabled },
-      `Policy #${row.id} · ${row.cliffFeeBps / 100}% cliff fee · graduates at ${formatEther(row.migrationQuoteThreshold)} WETH · ${label}`,
+      `${BRAND} policy #${row.id} · ${row.cliffFeeBps / 100}% trading fee · graduates at ${formatEther(row.migrationQuoteThreshold)} WETH · ${label}`,
     );
     policySelect.append(option);
   }
-  const usable = sorted.filter((row) => row.verdict.status !== "blocked" && row.enabled);
-  const preferred = usable.find((row) => isAnewOneFunPolicy(row.identity)) ?? usable[0];
-  policySelect.value = previous && rows.has(BigInt(previous)) ? previous : (preferred?.id.toString() ?? "");
+  const usable = ours.filter((row) => row.verdict.status !== "blocked" && row.enabled);
+  policySelect.value = usable[0]?.id.toString() ?? "";
   policySelect.disabled = usable.length === 0;
   previewButton.disabled = usable.length === 0;
 }
@@ -197,19 +199,21 @@ function refreshPolicySelect(): void {
 async function loadPolicies(): Promise<void> {
   try {
     const client = await getClient();
+    // Our own policy first: it is the only one the form offers.
+    const ours = toRow(await getAmmoraV4ConfigAtBlock(client, launch.configRegistry, ANEWONEFUN_POLICY.configId, await readBlockNumber(client)));
+    if (!isAnewOneFunPolicy(ours.identity)) throw new Error(`Config #${ANEWONEFUN_POLICY.configId} on chain does not match the recorded ${BRAND} policy hash.`);
+    addRow(ours);
     const { block, rows: loaded } = await loadConfigs(client, 6, (row) => {
       tableStatus.textContent = `Reading policies… ${rows.size + 1} loaded`;
       addRow(row);
     });
-    // Our own policy is always listed, however many newer ones exist.
-    if (!rows.has(ANEWONEFUN_POLICY.configId)) {
-      addRow(toRow(await getAmmoraV4ConfigAtBlock(client, launch.configRegistry, ANEWONEFUN_POLICY.configId, block)));
-    }
-    tableStatus.textContent = `Showing the newest ${loaded.length} policies and the ${BRAND} policy as of block ${block}. Block data comes from the public GIWA Sepolia RPC, which can lag.`;
+    tableStatus.textContent = `Showing the ${BRAND} policy and the newest ${loaded.length} registry configs as of block ${block}. Block data comes from the public GIWA Sepolia RPC, which can lag.`;
   } catch (error) {
     tableStatus.classList.add("err");
     tableStatus.textContent = `Could not read the registry: ${errorText(error)}`;
-    if (rows.size === 0) policySelect.replaceChildren(h("option", { value: "" }, "Policies unavailable"));
+    if (![...rows.values()].some((row) => isAnewOneFunPolicy(row.identity))) {
+      policySelect.replaceChildren(h("option", { value: "" }, "Policy unavailable"));
+    }
   }
 }
 
