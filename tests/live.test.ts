@@ -3,6 +3,7 @@ import { getAmmoraV4ConfigAtBlock, getAmmoraV4NextConfigId } from "@ammora-proto
 import { launch, reader, readBlockNumber } from "../src/chain";
 import { loadConfigs, toRow } from "../src/configs";
 import { planOwnPolicy, TEMPLATE } from "../src/author";
+import { POLICY_DEFAULTS, REVENUE_WALLET } from "../src/anewonefun";
 
 /**
  * Reads the real GIWA Sepolia registry. Off by default so the normal test run stays offline:
@@ -40,6 +41,24 @@ describe.skipIf(!process.env.LIVE)("live GIWA Sepolia reads", () => {
     expect(plan.reviewHash).toBe("0xc2f4b021ff9d8d4c6bfe6007a5516b5f5829542e5069abccb58181419fef5119");
     // Throws if the registry would revert for this caller.
     await client.call({ account: wallet, to: plan.transaction.to, data: plan.transaction.data, value: plan.transaction.value });
+  }, 180_000);
+
+  it("simulates the chosen AnewOneFun policy (1.5% fee, creator 70%, 1 WETH, revenue wallet)", async () => {
+    const client = await reader();
+    const block = await readBlockNumber(client);
+    const template = await getAmmoraV4ConfigAtBlock(client, launch.configRegistry, TEMPLATE.configId, block);
+    const owner = "0x9b03cC56924a690D849309C8530d6dAcCbCDC3f4";
+    const plan = planOwnPolicy(template, {
+      configOwner: owner,
+      partnerRecipient: REVENUE_WALLET,
+      liquidityPartner: REVENUE_WALLET,
+      leftoverReceiver: REVENUE_WALLET,
+      saleSupply: 1_000_000_000_000_000_000n,
+      quoteThreshold: 1_000_000_000_000_000_000n,
+      fees: { cliffFeeBps: POLICY_DEFAULTS.cliffFeeBps, creatorShareOfNonProtocolBps: POLICY_DEFAULTS.creatorShareOfNonProtocolBps },
+    });
+    expect(plan.reviewHash).toBe("0x02812509a5b2cf9fc54754444ece030d04e869673a08d08a8750e63527b5961c");
+    await client.call({ account: owner, to: plan.transaction.to, data: plan.transaction.data, value: plan.transaction.value });
   }, 180_000);
 
   it("offers nothing for real creation until a policy has been qualified", async () => {
