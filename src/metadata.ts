@@ -146,3 +146,45 @@ export async function uploadTokenMetadata(
   const storedMetadata = await storeBlob(json, "application/json", fetchImpl);
   return { image: storedImage, metadata: storedMetadata, metadataURI: blobUrl(storedMetadata.blobId), imageURL };
 }
+
+/** Anything read back from a launch is limited to this many bytes before it is parsed. */
+export const METADATA_READ_MAX = 16_384;
+
+const BLOB_PREFIX = `${WALRUS_AGGREGATOR}/v1/blobs/`;
+
+/** True only for a blob URL on the reviewed Walrus aggregator, with a well-formed blob id. */
+export function isWalrusBlobUrl(uri: string): boolean {
+  if (!uri.startsWith(BLOB_PREFIX)) return false;
+  const id = decodeURIComponent(uri.slice(BLOB_PREFIX.length));
+  return BLOB_ID.test(id);
+}
+
+export interface ReadMetadata {
+  readonly description: string;
+  /** A Walrus blob URL, or "" when the metadata names no usable image. */
+  readonly image: string;
+}
+
+/**
+ * Read a launch's metadata JSON back for display. Only Walrus blob URLs from the reviewed
+ * aggregator are fetched, the body is capped, and the image is kept only if it is also such a URL.
+ * Anything else reads as "no metadata" rather than an error, because a launch can name any URI.
+ */
+export async function readWalrusMetadata(uri: string, fetchImpl: typeof fetch = fetch): Promise<ReadMetadata | undefined> {
+  if (!isWalrusBlobUrl(uri)) return undefined;
+  const response = await fetchImpl(uri, { method: "GET", credentials: "omit", referrerPolicy: "no-referrer" });
+  if (!response.ok) return undefined;
+  const text = await response.text();
+  if (text.length > METADATA_READ_MAX) return undefined;
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (typeof body !== "object" || body === null) return undefined;
+  const record = body as Record<string, unknown>;
+  const description = typeof record.description === "string" ? record.description.slice(0, DESCRIPTION_MAX) : "";
+  const image = typeof record.image === "string" && isWalrusBlobUrl(record.image) ? record.image : "";
+  return { description, image };
+}
