@@ -5,6 +5,7 @@ import { loadConfigs, type ConfigRow } from "./configs";
 import { planLaunch, type LaunchPlan } from "./launch";
 import { badge, fmtUnits, h, short } from "./dom";
 import { mountOperator } from "./operator";
+import { mountTokenMedia } from "./token-media";
 
 const BRAND = "AnewOneFun";
 const rows = new Map<bigint, ConfigRow>();
@@ -14,7 +15,6 @@ let lastPlan: LaunchPlan | undefined;
 
 const nameInput = h("input", { id: "name", name: "name", type: "text", maxlength: "64", placeholder: "Noah Coin", autocomplete: "off", required: true });
 const symbolInput = h("input", { id: "symbol", name: "symbol", type: "text", maxlength: "12", placeholder: "NOAH", autocomplete: "off", required: true });
-const uriInput = h("input", { id: "uri", name: "uri", type: "text", maxlength: "512", placeholder: "ipfs://… or https://… (optional)", autocomplete: "off" });
 const policySelect = h("select", { id: "policy", name: "policy", disabled: true }, h("option", { value: "" }, "Reading policies from GIWA Sepolia…"));
 const previewButton = h("button", { type: "submit", class: "primary", disabled: true }, "Preview launch plan");
 const createButton = h("button", { type: "button", disabled: true, title: "Signing is off until a policy has been qualified." }, "Create token");
@@ -22,12 +22,19 @@ const formStatus = h("p", { class: "status", role: "status" }, "");
 const errorBox = h("div", { class: "errors", role: "alert", hidden: true });
 const planBox = h("div", { class: "plan", "aria-live": "polite", hidden: true });
 
+const media = mountTokenMedia({ name: nameInput, symbol: symbolInput }, () => {
+  // A new image or upload changes the metadata URI, so any shown plan is no longer the one to sign.
+  planBox.hidden = true;
+  createButton.disabled = true;
+  lastPlan = undefined;
+});
+
 const form = h(
   "form",
   { class: "launch", novalidate: true },
   h("label", {}, "Token name", nameInput),
   h("label", {}, "Symbol", symbolInput),
-  h("label", { class: "full" }, "Metadata URI", uriInput, h("span", { class: "hint" }, "Where the token's image and description live. Optional.")),
+  media.element,
   h("label", { class: "full" }, "Launch policy", policySelect, h("span", { class: "hint" }, "The policy fixes the curve, the fees and what happens at graduation. It cannot be changed after launch.")),
   h("div", { class: "actions full" }, previewButton, createButton),
 );
@@ -203,7 +210,12 @@ form.addEventListener("submit", (event) => {
     showErrors(["Pick a launch policy first."]);
     return;
   }
-  const result = planLaunch({ name: nameInput.value, symbol: symbolInput.value, metadataURI: uriInput.value.trim() }, row);
+  const uri = media.metadataURI();
+  if (!uri.ok) {
+    showErrors([uri.error]);
+    return;
+  }
+  const result = planLaunch({ name: nameInput.value, symbol: symbolInput.value, metadataURI: uri.uri }, row);
   if (!result.ok) {
     showErrors(result.errors);
     return;

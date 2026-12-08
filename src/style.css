@@ -57,8 +57,14 @@ section.panel .sub { margin: 0 0 18px; color: var(--mute); font-size: 14px; }
 .launch .full { grid-column: 1 / -1; }
 label { display: grid; gap: 6px; font-size: 13px; color: var(--mute); }
 input, select, textarea { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line2); background: rgba(0, 0, 0, 0.35); color: var(--ink); font: inherit; }
-input:focus, select:focus { outline: 2px solid rgba(var(--mint-rgb), 0.6); outline-offset: 1px; }
+input:focus, select:focus, textarea:focus { outline: 2px solid rgba(var(--mint-rgb), 0.6); outline-offset: 1px; }
+textarea { resize: vertical; min-height: 48px; }
 .hint { font-size: 12px; color: var(--faint); }
+.media { display: grid; gap: 12px; padding: 14px; border: 1px dashed var(--line2); border-radius: 14px; }
+.mediarow { display: flex; align-items: center; gap: 12px; }
+.mediarow input[type="file"] { padding: 9px; }
+.thumb { width: 64px; height: 64px; flex: none; object-fit: cover; border-radius: 14px; border: 1px solid var(--line2); background: #000; }
+.thumb[hidden] { display: none; }
 
 .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 button { font: 600 14px var(--sans); border-radius: 10px; padding: 11px 16px; border: 1px solid var(--line2); background: transparent; color: var(--ink); cursor: pointer; }
