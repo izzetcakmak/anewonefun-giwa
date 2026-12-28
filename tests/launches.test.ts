@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ANEWONEFUN_POLICY } from "../src/anewonefun";
-import { chunkRange, LOG_CHUNK, toLaunchRecords, type LaunchCreatedLog } from "../src/launches";
+import type { PublicClient } from "viem";
+import { LAUNCH_HISTORY } from "../src/launch-history";
+import { chunkRange, findPolicyLaunches, LOG_CHUNK, toLaunchRecords, type LaunchCreatedLog } from "../src/launches";
 
 const TOKEN = "0x00000000000000000000000000000000000000a1" as const;
 const CURVE = "0x00000000000000000000000000000000000000c1" as const;
@@ -59,5 +61,35 @@ describe("launch filter", () => {
       log({ curve: "0x00000000000000000000000000000000000000c2" }, 9n),
     ]);
     expect(records.map((r) => r.block)).toEqual([9n, 5n]);
+  });
+});
+
+describe("shipped launch history", () => {
+  const client = (seen: Array<readonly [bigint, bigint]>, fail = false) =>
+    ({
+      getContractEvents: async ({ fromBlock, toBlock }: { fromBlock: bigint; toBlock: bigint }) => {
+        seen.push([fromBlock, toBlock]);
+        if (fail) throw new Error("rpc down");
+        return [];
+      },
+    }) as unknown as PublicClient;
+
+  it("scans only blocks after the history and still lists what it holds", async () => {
+    const seen: Array<readonly [bigint, bigint]> = [];
+    const head = LAUNCH_HISTORY.scannedTo + 10_000n;
+    const records = await findPolicyLaunches(client(seen), head);
+    expect(seen).toEqual(chunkRange(LAUNCH_HISTORY.scannedTo + 1n, head));
+    expect(records.map((r) => r.tx)).toEqual(LAUNCH_HISTORY.records.map((r) => r.tx));
+  });
+
+  it("holds only launches the policy filter accepts, inside the scanned range", () => {
+    for (const r of LAUNCH_HISTORY.records) {
+      expect(toLaunchRecords([{ args: { ...r, protocolVersion: 4 }, blockNumber: r.block, transactionHash: r.tx }])).toHaveLength(1);
+      expect(r.block).toBeLessThanOrEqual(LAUNCH_HISTORY.scannedTo);
+    }
+  });
+
+  it("fails instead of returning a partial list when a window cannot be read", async () => {
+    await expect(findPolicyLaunches(client([], true), LAUNCH_HISTORY.scannedTo + 1n)).rejects.toThrow("rpc down");
   });
 });

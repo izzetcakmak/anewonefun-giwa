@@ -124,6 +124,7 @@ involved. Walrus Testnet can reset, so images are not guaranteed to outlive it.
 | `src/funding.ts` | ETH ⇄ WETH and allowance-revoke plans |
 | `src/tx.ts` | The one send path: pending check, simulate, sign once, confirm |
 | `src/launches.ts` | AnewOneFun launches from `LaunchCreated`, in 9,000-block windows |
+| `src/launch-history.ts` | Launches already found on chain, so a first visit scans only newer blocks |
 | `src/token-page.ts` | The token page |
 | `src/qualify.ts` | Graduation evidence check and the `qualified.ts` entry it supports |
 | `src/market.ts` | Market reads: per-launch snapshots, 24h swaps and their cache, sorting, watchlist |
@@ -148,3 +149,10 @@ QUALIFY_CURVE=0x... npx vitest run tests/live-qualify.test.ts
 The check needs the curve migrated, exactly one `LaunchCreated` on the exact policy hash and one
 `MigratedV4`, both receipts successful and canonical, and a pool with code that matches the
 curve's own state. Once the entry is in `src/qualified.ts`, the public form signs on the policy.
+
+Refresh the shipped launch history now and then (a full rescan, about 30 seconds), because a first
+visit scans every block after it:
+
+```bash
+HISTORY=1 npx vitest run tests/live-history.test.ts
+```

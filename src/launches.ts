@@ -2,13 +2,14 @@
  * Launches made on the AnewOneFun policy, found from the factory's LaunchCreated events.
  *
  * The factory is permissionless, so the event's config id AND hash must both match before a
- * launch is listed. Scans are chunked for the public RPC and cached per browser, so a return visit
- * only reads blocks it has not seen.
+ * launch is listed. Scans are chunked for the public RPC and start after the history shipped in
+ * launch-history.ts or this browser's cache, whichever reaches further.
  */
 import type { Address, Hex, PublicClient } from "viem";
 import { ammoraLaunchFactoryV4Abi } from "@ammora-protocol/sdk";
 import { ANEWONEFUN_POLICY } from "./anewonefun";
 import { launch } from "./chain";
+import { LAUNCH_HISTORY } from "./launch-history";
 
 export interface LaunchRecord {
   readonly token: Address;
@@ -104,31 +105,35 @@ export function chunkRange(fromBlock: bigint, toBlock: bigint, size: bigint = CH
   return windows;
 }
 
-async function scan(client: PublicClient, fromBlock: bigint, toBlock: bigint): Promise<LaunchRecord[]> {
-  const found: LaunchRecord[] = [];
-  for (const [start, end] of chunkRange(fromBlock, toBlock)) {
-    const logs = await client.getContractEvents({
-      address: launch.factory,
-      abi: ammoraLaunchFactoryV4Abi,
-      eventName: "LaunchCreated",
-      fromBlock: start,
-      toBlock: end,
-    });
-    found.push(...toLaunchRecords(logs as unknown as LaunchCreatedLog[]));
-  }
-  return found;
+/**
+ * Read every window or fail: one lost window rejects the whole scan, so a partial list is never
+ * cached as complete. The client's paced transport caps how many windows are in flight.
+ */
+export async function scanLaunches(client: PublicClient, fromBlock: bigint, toBlock: bigint): Promise<LaunchRecord[]> {
+  const windows = await Promise.all(
+    chunkRange(fromBlock, toBlock).map(([start, end]) =>
+      client.getContractEvents({
+        address: launch.factory,
+        abi: ammoraLaunchFactoryV4Abi,
+        eventName: "LaunchCreated",
+        fromBlock: start,
+        toBlock: end,
+      }),
+    ),
+  );
+  return toLaunchRecords(windows.flat() as unknown as LaunchCreatedLog[]);
 }
 
 /** Every AnewOneFun launch up to `toBlock`, newest first. */
 export async function findPolicyLaunches(client: PublicClient, toBlock: bigint): Promise<LaunchRecord[]> {
   const cache = loadCache();
-  const from = cache && cache.scannedTo >= ANEWONEFUN_POLICY.createdBlock ? cache.scannedTo + 1n : ANEWONEFUN_POLICY.createdBlock;
-  const fresh = from <= toBlock ? await scan(client, from, toBlock) : [];
+  const covered = cache && cache.scannedTo > LAUNCH_HISTORY.scannedTo ? cache.scannedTo : LAUNCH_HISTORY.scannedTo;
+  const fresh = covered < toBlock ? await scanLaunches(client, covered + 1n, toBlock) : [];
   const byCurve = new Map<string, LaunchRecord>();
-  for (const record of [...fresh, ...(cache?.records ?? [])]) byCurve.set(record.curve.toLowerCase(), record);
+  for (const record of [...fresh, ...(cache?.records ?? []), ...LAUNCH_HISTORY.records]) byCurve.set(record.curve.toLowerCase(), record);
   const records = toLaunchRecords(
     [...byCurve.values()].map((r) => ({ args: { ...r, protocolVersion: 4 }, blockNumber: r.block, transactionHash: r.tx })),
   );
-  saveCache(toBlock > (cache?.scannedTo ?? 0n) ? toBlock : (cache?.scannedTo ?? toBlock), records);
+  saveCache(toBlock > covered ? toBlock : covered, records);
   return records;
 }
