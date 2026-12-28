@@ -1,7 +1,7 @@
 # AnewOneFun on GIWA
 
 A token launchpad frontend for **GIWA Sepolia** (chain 91342), built on the public
-[Ammora SDK](https://docs.ammora.org/) `@ammora-protocol/sdk@0.3.9`. Testnet only.
+[Ammora SDK](https://docs.ammora.org/) `@ammora-protocol/sdk@0.4.4`. Testnet only.
 
 ## Run it
 

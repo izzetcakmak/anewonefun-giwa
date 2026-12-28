@@ -5,7 +5,7 @@ import {
   resolveAmmoraFinalizedHead,
 } from "@ammora-protocol/sdk";
 
-/** The reviewed GIWA Sepolia deployment shipped in SDK 0.3.9 (auto-route V4 generation). */
+/** The reviewed GIWA Sepolia deployment shipped in SDK 0.4.4 (auto-route V4 generation). */
 export const deployment = giwaSepoliaAutoRouteDeployment;
 
 const launchContracts = deployment.contracts.launch;

@@ -137,7 +137,7 @@ app.append(
       "div",
       { class: "wrap" },
       "Built with ",
-      h("a", { href: "https://docs.ammora.org/", rel: "noopener noreferrer" }, "@ammora-protocol/sdk 0.3.9"),
+      h("a", { href: "https://docs.ammora.org/", rel: "noopener noreferrer" }, "@ammora-protocol/sdk 0.4.4"),
       ` · factory `,
       h("a", { href: addressUrl(launch.factory), rel: "noopener noreferrer" }, short(launch.factory)),
       ` · registry `,
