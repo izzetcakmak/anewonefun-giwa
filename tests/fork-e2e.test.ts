@@ -7,7 +7,7 @@
  *
  * The test wallet is impersonated on the fork only. Nothing is sent to the real chain.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createTestClient, createWalletClient, erc20Abi, http, parseEther, type Address, type PublicClient } from "viem";
 import {
   getAmmoraV4ConfigAtBlock,
@@ -36,6 +36,7 @@ describe.skipIf(!FORK_RPC)("AnewOneFun on a GIWA Sepolia fork", () => {
     const test = createTestClient({ chain: giwaSepolia, mode: "anvil", transport });
     const wallet = createWalletClient({ chain: giwaSepolia, transport });
     await test.impersonateAccount({ address: me });
+    await test.setBalance({ address: me, value: parseEther("2") });
 
     const send = async (label: string, tx: { to: Address; data: `0x${string}`; value?: bigint }) => {
       await client.call({ account: me, to: tx.to, data: tx.data, value: tx.value ?? 0n });
@@ -43,6 +44,8 @@ describe.skipIf(!FORK_RPC)("AnewOneFun on a GIWA Sepolia fork", () => {
       const receipt = await client.waitForTransactionReceipt({ hash });
       expect(receipt.status, label).toBe("success");
       await test.mine({ blocks: 13 }); // head-12 must include the receipt before dependent reads
+      // viem serves a block number up to 4 s old, which hides blocks mined in one jump.
+      await vi.waitFor(async () => expect(await readBlockNumber(client)).toBeGreaterThanOrEqual(receipt.blockNumber), { timeout: 10_000, interval: 250 });
       return receipt;
     };
     const balance = (token: Address) => client.readContract({ address: token, abi: erc20Abi, functionName: "balanceOf", args: [me] });
@@ -60,13 +63,13 @@ describe.skipIf(!FORK_RPC)("AnewOneFun on a GIWA Sepolia fork", () => {
       return { view, result: await planTrade(client, view, { side, amountIn, recipient: me, slippageBps: 100, finalBuyAccepted }, timestamp) };
     };
 
-    // 1. Launch on the AnewOneFun policy as an operator test launch.
+    // 1. Launch on the AnewOneFun policy.
     const start = await readBlockNumber(client);
     const row = toRow(await getAmmoraV4ConfigAtBlock(client, launch.configRegistry, ANEWONEFUN_POLICY.configId, start));
     const launchPlan = planLaunch({ name: "AnewOneFun Fork Test", symbol: "ANFFORK", metadataURI: "" }, row, me);
     expect(launchPlan.ok).toBe(true);
     if (!launchPlan.ok) return;
-    expect(launchPlan.plan.mode).toBe("test");
+    expect(launchPlan.plan.mode).toBe("live");
     const created = parseAmmoraV4LaunchCreatedReceipt(
       await send("create launch", { to: launchPlan.plan.to as Address, data: launchPlan.plan.data, value: launchPlan.plan.value }),
       launch.factory,
