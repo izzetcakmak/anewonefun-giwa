@@ -1,5 +1,5 @@
 /**
- * One-time operator setup: create Jangivillage's own launch policy from template #12.
+ * One-time operator setup: create JangiVillage's own launch policy from template #12.
  *
  * Flow: connect wallet -> preview (live template read, derived budget, reviewHash) -> on-chain
  * simulation as the connected owner -> the person approves in their wallet -> receipt is decoded
@@ -67,11 +67,11 @@ export function mountOperator(container: HTMLElement): void {
   }
 
   container.append(
-    h("h2", { id: "op-h" }, "Operator: create the Jangivillage policy"),
+    h("h2", { id: "op-h" }, "Operator: create the JangiVillage policy"),
     h(
       "p",
       { class: "sub" },
-      `One-time setup. Derives Jangivillage's own launch policy from reviewed template #${TEMPLATE.configId}, so the partner fees and LP go to the revenue wallet. Review it here, then approve it in your wallet.`,
+      `One-time setup. Derives JangiVillage's own launch policy from reviewed template #${TEMPLATE.configId}, so the partner fees and LP go to the revenue wallet. Review it here, then approve it in your wallet.`,
     ),
     h(
       "div",
@@ -79,7 +79,7 @@ export function mountOperator(container: HTMLElement): void {
       h("label", {}, "Tokens sold on the curve", supplyInput, h("span", { class: "hint", id: "supply-hint" }, "Whole tokens. The graduation pool reserve is added on top.")),
       h("label", {}, "Graduates at (WETH)", thresholdInput, h("span", { class: "hint", id: "thr-hint" }, "Quote collected on the curve before it moves to a pool.")),
       h("label", {}, "Trading fee on the curve (%)", feeInput, h("span", { class: "hint", id: "fee-hint" }, "Cliff fee before graduation. Template default is 1%.")),
-      h("label", {}, "Creator share of the non-protocol fee (%)", shareInput, h("span", { class: "hint", id: "share-hint" }, "The rest goes to Jangivillage.")),
+      h("label", {}, "Creator share of the non-protocol fee (%)", shareInput, h("span", { class: "hint", id: "share-hint" }, "The rest goes to JangiVillage.")),
       h("label", { class: "full" }, "Revenue wallet", revenueInput, h("span", { class: "hint", id: "rev-hint" }, "Receives partner fees, the partner LP position and leftover tokens. The connected wallet stays the Config owner.")),
       h("div", { class: "actions full" }, connectButton, previewButton, createButton),
     ),
@@ -218,7 +218,7 @@ export function mountOperator(container: HTMLElement): void {
       ["Reserved for the graduation pool", `${fmtUnits(e.grossMigrationBaseRaw, decimals)} tokens`],
       ["Graduates at", `${formatEther(p.config.migrationQuoteThreshold)} WETH`],
       ["Trading fee on the curve", `${p.config.cliffFeeBps / 100}%`],
-      ["Non-protocol fee split", `creator ${p.config.creatorShareOfNonProtocolBps / 100}% · Jangivillage ${(10_000 - p.config.creatorShareOfNonProtocolBps) / 100}%`],
+      ["Non-protocol fee split", `creator ${p.config.creatorShareOfNonProtocolBps / 100}% · JangiVillage ${(10_000 - p.config.creatorShareOfNonProtocolBps) / 100}%`],
       ["Pool fee after graduation", `${p.config.postMigrationFeeBps / 100}%`],
       ["LP locked forever", `partner ${lp.partnerPermanentLockedBps / 100}% · creator ${lp.creatorPermanentLockedBps / 100}%`],
       ["Budget check", p.budget.ok ? "passes: supply covers curve sales plus the reserved pool inventory" : "FAILS"],

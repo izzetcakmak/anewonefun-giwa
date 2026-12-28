@@ -1,5 +1,5 @@
 /**
- * The market: every launch on the Jangivillage policy with its price, progress and last-day activity.
+ * The market: every launch on the JangiVillage policy with its price, progress and last-day activity.
  *
  * Everything here is for display. Trading always goes through the token page, which proves the
  * curve again at a confirmed block before anything is signed. The launch list comes from the

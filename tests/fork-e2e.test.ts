@@ -1,5 +1,5 @@
 /**
- * End-to-end on a local anvil fork of GIWA Sepolia: launch on the Jangivillage policy, wrap ETH,
+ * End-to-end on a local anvil fork of GIWA Sepolia: launch on the JangiVillage policy, wrap ETH,
  * buy, sell, take the final buy and graduate, using the app's own planning modules.
  *
  *   anvil --fork-url https://sepolia-rpc.giwa.io --chain-id 91342 --port 8547
@@ -28,7 +28,7 @@ import { qualifiedEntry, verifyGraduation } from "../src/qualify";
 const FORK_RPC = process.env.FORK_RPC;
 const me = TEST_WALLET as Address;
 
-describe.skipIf(!FORK_RPC)("Jangivillage on a GIWA Sepolia fork", () => {
+describe.skipIf(!FORK_RPC)("JangiVillage on a GIWA Sepolia fork", () => {
   it("launches, trades, takes the final buy and graduates", { timeout: 900_000 }, async () => {
     // The fork fetches untouched contracts from GIWA on first use; graduation touches many of them.
     const transport = http(FORK_RPC, { retryCount: 2, timeout: 180_000 });
@@ -63,10 +63,10 @@ describe.skipIf(!FORK_RPC)("Jangivillage on a GIWA Sepolia fork", () => {
       return { view, result: await planTrade(client, view, { side, amountIn, recipient: me, slippageBps: 100, finalBuyAccepted }, timestamp) };
     };
 
-    // 1. Launch on the Jangivillage policy.
+    // 1. Launch on the JangiVillage policy.
     const start = await readBlockNumber(client);
     const row = toRow(await getAmmoraV4ConfigAtBlock(client, launch.configRegistry, ANEWONEFUN_POLICY.configId, start));
-    const launchPlan = planLaunch({ name: "Jangivillage Fork Test", symbol: "ANFFORK", metadataURI: "" }, row, me);
+    const launchPlan = planLaunch({ name: "JangiVillage Fork Test", symbol: "ANFFORK", metadataURI: "" }, row, me);
     expect(launchPlan.ok).toBe(true);
     if (!launchPlan.ok) return;
     expect(launchPlan.plan.mode).toBe("live");

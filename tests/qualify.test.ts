@@ -27,7 +27,7 @@ describe("qualification record", () => {
     expect(text).toContain("block 200");
   });
 
-  it("produces an entry for exactly the Jangivillage policy", () => {
+  it("produces an entry for exactly the JangiVillage policy", () => {
     const entry = qualifiedEntry(EVIDENCE);
     expect(entry).toContain(`configId: ${ANEWONEFUN_POLICY.configId}n`);
     expect(entry).toContain(ANEWONEFUN_POLICY.configHash);

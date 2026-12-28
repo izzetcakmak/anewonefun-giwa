@@ -1,4 +1,4 @@
-# Jangivillage on GIWA
+# JangiVillage on GIWA
 
 A token launchpad frontend for **GIWA Sepolia** (chain 91342), built on the public
 [Ammora SDK](https://docs.ammora.org/) `@ammora-protocol/sdk@0.4.4`. Testnet only.
@@ -44,7 +44,7 @@ its graduation pool, so migration reverts. This app treats that as a hard rule:
 
 Source: <https://docs.ammora.org/ai/launchpad-graduation-safety.md>
 
-## Jangivillage's own policy
+## JangiVillage's own policy
 
 Created once from the operator panel (`/#operator`) with the owner's browser wallet; no key is
 stored anywhere in this project.
@@ -56,7 +56,7 @@ stored anywhere in this project.
 | Reserved for the graduation pool | ~10,204,082 tokens (derived, never zero) |
 | Graduates at | 1 WETH |
 | Trading fee on the curve | 1.5% |
-| Non-protocol fee split | creator 70% · Jangivillage 30% |
+| Non-protocol fee split | creator 70% · JangiVillage 30% |
 | Revenue wallet | partner fees, partner LP and leftover tokens |
 | Config owner | the wallet that signed the creation (here the same owner wallet) |
 
@@ -97,7 +97,7 @@ confirmations); every step and failure also stays in the session log. `#/docs` i
 
 ## Market
 
-`#/market` lists every Jangivillage launch: trending (by 24h volume), newest, top market cap,
+`#/market` lists every JangiVillage launch: trending (by 24h volume), newest, top market cap,
 graduating, graduated, and a watchlist kept in the browser. Each launch's curve and token are read
 in one Multicall3 call at a confirmed block; the 24h numbers come from the curve's `Swap` events
 over the last 86,400 blocks (one-second blocks), cached locally so a return visit scans only the
@@ -123,7 +123,7 @@ involved. Walrus Testnet can reset, so images are not guaranteed to outlive it.
 | `src/curve.ts` | Block-pinned curve reads, trade plans, fill rules, graduation plan |
 | `src/funding.ts` | ETH ⇄ WETH and allowance-revoke plans |
 | `src/tx.ts` | The one send path: pending check, simulate, sign once, confirm |
-| `src/launches.ts` | Jangivillage launches from `LaunchCreated`, in 9,000-block windows |
+| `src/launches.ts` | JangiVillage launches from `LaunchCreated`, in 9,000-block windows |
 | `src/launch-history.ts` | Launches already found on chain, so a first visit scans only newer blocks |
 | `src/token-page.ts` | The token page |
 | `src/qualify.ts` | Graduation evidence check and the `qualified.ts` entry it supports |

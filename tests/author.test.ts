@@ -21,7 +21,7 @@ const INPUT: OwnPolicyInput = {
   quoteThreshold: 100_000_000_000_000_000n, // 0.1 WETH
 };
 
-describe("Jangivillage policy authoring", () => {
+describe("JangiVillage policy authoring", () => {
   it("uses the pinned template fixture", () => {
     expect(template.configId).toBe(TEMPLATE.configId);
     expect(template.configHash).toBe(TEMPLATE.configHash);
@@ -78,7 +78,7 @@ describe("Jangivillage policy authoring", () => {
   });
 });
 
-describe("Jangivillage chosen settings", () => {
+describe("JangiVillage chosen settings", () => {
   // Owner signs; revenue roles go to the owner wallet. 1B tokens, graduates at 1 WETH, creator 70%.
   const CHOSEN: OwnPolicyInput = {
     configOwner: WALLET,

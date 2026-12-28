@@ -24,7 +24,7 @@ describe.skipIf(!process.env.LIVE)("live GIWA Sepolia reads", () => {
     expect(row.verdict.status).toBe("blocked");
   }, 120_000);
 
-  it("simulates creating Jangivillage's own policy as the test wallet (no key, eth_call only)", async () => {
+  it("simulates creating JangiVillage's own policy as the test wallet (no key, eth_call only)", async () => {
     const client = await reader();
     const block = await readBlockNumber(client);
     const template = await getAmmoraV4ConfigAtBlock(client, launch.configRegistry, TEMPLATE.configId, block);
@@ -43,7 +43,7 @@ describe.skipIf(!process.env.LIVE)("live GIWA Sepolia reads", () => {
     await client.call({ account: wallet, to: plan.transaction.to, data: plan.transaction.data, value: plan.transaction.value });
   }, 180_000);
 
-  it("simulates the chosen Jangivillage policy (1.5% fee, creator 70%, 1 WETH, revenue wallet)", async () => {
+  it("simulates the chosen JangiVillage policy (1.5% fee, creator 70%, 1 WETH, revenue wallet)", async () => {
     const client = await reader();
     const block = await readBlockNumber(client);
     const template = await getAmmoraV4ConfigAtBlock(client, launch.configRegistry, TEMPLATE.configId, block);

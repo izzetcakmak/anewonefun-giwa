@@ -1,10 +1,10 @@
 /**
- * Evidence that a launch on the Jangivillage policy graduated, read from the chain.
+ * Evidence that a launch on the JangiVillage policy graduated, read from the chain.
  *
  * A policy goes into qualified.ts only with this evidence behind it: the curve is authentic and
  * migrated, exactly one migration event exists, its receipt succeeded on the canonical chain, the
  * pool it names holds code and matches the curve's own state, and the launch itself was created
- * on the exact Jangivillage policy id and hash. Reads only.
+ * on the exact JangiVillage policy id and hash. Reads only.
  */
 import type { Address, Hex, PublicClient } from "viem";
 import { ammoraLaunchFactoryV4Abi, ammoraLaunchPoolV4Abi, parseAmmoraV4MigratedReceipt } from "@ammora-protocol/sdk";
@@ -41,7 +41,7 @@ async function canonicalReceipt(client: PublicClient, hash: Hex) {
 export async function verifyGraduation(client: PublicClient, curve: Address, fromBlock: bigint = ANEWONEFUN_POLICY.createdBlock): Promise<GraduationEvidence> {
   const block = await readBlockNumber(client);
   const view = await readCurve(client, curve, block);
-  if (view.state.configId !== ANEWONEFUN_POLICY.configId) throw new Error(`Curve is on config #${view.state.configId}, not the Jangivillage policy.`);
+  if (view.state.configId !== ANEWONEFUN_POLICY.configId) throw new Error(`Curve is on config #${view.state.configId}, not the JangiVillage policy.`);
   if (view.state.status !== CURVE_STATUS.MIGRATED) throw new Error("The curve has not graduated yet.");
 
   // The launch: created by the reviewed factory on the exact policy id and hash.
@@ -57,7 +57,7 @@ export async function verifyGraduation(client: PublicClient, curve: Address, fro
   if (created.length !== 1 || !launchLog?.transactionHash) throw new Error(`Expected one LaunchCreated for this curve, found ${created.length}.`);
   const launchArgs = launchLog.args;
   if (launchArgs.configId !== ANEWONEFUN_POLICY.configId || !launchArgs.configHash || !same(launchArgs.configHash, ANEWONEFUN_POLICY.configHash)) {
-    throw new Error("The launch was not created on the exact Jangivillage policy hash.");
+    throw new Error("The launch was not created on the exact JangiVillage policy hash.");
   }
   if (!launchArgs.token || !same(launchArgs.token, view.state.baseToken)) throw new Error("The launch event names a different token.");
   await canonicalReceipt(client, launchLog.transactionHash);

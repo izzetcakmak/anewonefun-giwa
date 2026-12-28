@@ -101,7 +101,7 @@ describe("launch plan", () => {
     });
     const STRANGER = "0x1111111111111111111111111111111111111111";
 
-    it("gives an operator a test plan on the exact Jangivillage policy", () => {
+    it("gives an operator a test plan on the exact JangiVillage policy", () => {
       for (const operator of [TEST_WALLET, ANEWONEFUN_POLICY.owner, TEST_WALLET.toLowerCase()]) {
         const result = planLaunch(GOOD, OURS, operator);
         expect(result.ok && result.plan.mode).toBe("test");

@@ -42,7 +42,7 @@ describe("log windows", () => {
 });
 
 describe("launch filter", () => {
-  it("keeps launches on the exact Jangivillage policy", () => {
+  it("keeps launches on the exact JangiVillage policy", () => {
     const [record] = toLaunchRecords([log()]);
     expect(record).toMatchObject({ token: TOKEN, curve: CURVE, creator: CREATOR, configId: 177n, block: 100n, tx: TX });
   });

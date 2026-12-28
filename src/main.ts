@@ -16,7 +16,7 @@ import { curveFromHash, mountTokenPage } from "./token-page";
 import { mountTokenMedia } from "./token-media";
 import { SentButUnconfirmed, sendAndConfirm, type SendStep } from "./tx";
 
-const BRAND = "Jangivillage";
+const BRAND = "JangiVillage";
 const rows = new Map<bigint, ConfigRow>();
 let lastPlan: LaunchPlan | undefined;
 let creating = false;
@@ -72,7 +72,7 @@ const table = h(
 const tableStatus = h("p", { class: "status", role: "status" }, "Reading the newest policies from the Ammora registry…");
 
 const launchList = h("ul", { class: "launches" });
-const launchStatus = h("p", { class: "status", role: "status" }, "Looking for launches on the Jangivillage policy…");
+const launchStatus = h("p", { class: "status", role: "status" }, "Looking for launches on the JangiVillage policy…");
 
 const operatorPanel = h("section", { class: "panel operator", id: "operator", "aria-labelledby": "op-h" });
 mountOperator(operatorPanel);
@@ -116,7 +116,7 @@ app.append(
       h(
         "div",
         { class: "barleft" },
-        h("a", { class: "brand", href: "#/" }, h("span", { class: "dot" }), h("span", {}, "Jangi", h("span", { class: "fun" }, "village"))),
+        h("a", { class: "brand", href: "#/" }, h("span", { class: "dot" }), h("span", {}, "Jangi", h("span", { class: "fun" }, "Village"))),
         h("span", { class: "byline" }, "Built by Pergamon Labs"),
       ),
       h(
@@ -142,6 +142,8 @@ app.append(
       h("a", { href: addressUrl(launch.factory), rel: "noopener noreferrer" }, short(launch.factory)),
       ` · registry `,
       h("a", { href: addressUrl(launch.configRegistry), rel: "noopener noreferrer" }, short(launch.configRegistry)),
+      " · ",
+      h("a", { href: "https://x.com/JangiVillage", rel: "noopener noreferrer" }, "@JangiVillage on X"),
     ),
   ),
 );
@@ -191,7 +193,7 @@ function addRow(row: ConfigRow): void {
 }
 
 /**
- * The launch form only ever offers Jangivillage's own policy. Other registry configs stay visible in
+ * The launch form only ever offers JangiVillage's own policy. Other registry configs stay visible in
  * the table below for transparency, but this launchpad does not launch on them.
  */
 function refreshPolicySelect(): void {
@@ -247,7 +249,7 @@ async function loadLaunches(): Promise<void> {
     const records = await findPolicyLaunches(client, block);
     launchList.replaceChildren();
     if (records.length === 0) {
-      launchStatus.textContent = "No launches on the Jangivillage policy yet.";
+      launchStatus.textContent = "No launches on the JangiVillage policy yet.";
       return;
     }
     launchStatus.textContent = `${records.length} launch${records.length === 1 ? "" : "es"} as of block ${block}.`;

@@ -1,5 +1,5 @@
 /**
- * Author Jangivillage's own launch policy (a NEW immutable Ammora Config) from a reviewed template.
+ * Author JangiVillage's own launch policy (a NEW immutable Ammora Config) from a reviewed template.
  *
  * Adapted from AmmoraLabs/ammora-examples (MIT): src/launch/config-from-template.ts and
  * src/launch/team/policy.ts. The derivation and the reviewHash encoding are kept identical so a
@@ -22,7 +22,7 @@ import { encodeAbiParameters, getAddress, isAddress, keccak256, zeroAddress, typ
 import { checkGraduationBudget, isBlockedPolicy, type BudgetCheck, type PolicyIdentity } from "./policy";
 
 /**
- * The template Jangivillage derives from: GIWA Sepolia Config #12, owned by the Ammora operator wallet.
+ * The template JangiVillage derives from: GIWA Sepolia Config #12, owned by the Ammora operator wallet.
  * It is concentrated, enabled, and stores a NONZERO migrationBaseThreshold, i.e. its graduation
  * inventory is reserved, unlike the quarantined Config #6.
  */
@@ -165,7 +165,7 @@ export function budgetOf(economics: Economics, config: AmmoraV4Config): BudgetCh
 }
 
 /**
- * Plan the creation of Jangivillage's own Config. Throws rather than return anything signable when the
+ * Plan the creation of JangiVillage's own Config. Throws rather than return anything signable when the
  * template is not the pinned one, is blocked or disabled, or the derived budget does not reconcile.
  */
 export function planOwnPolicy(template: AmmoraV4ConfigSnapshot, input: OwnPolicyInput): OwnPolicyPlan {
