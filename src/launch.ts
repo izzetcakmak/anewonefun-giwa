@@ -12,7 +12,7 @@ export interface LaunchInput {
 
 /**
  * "live"  - the policy is qualified; a wallet may be asked to sign.
- * "test"  - the AnewOneFun policy before qualification, planned for an operator wallet only, to
+ * "test"  - the Jangivillage policy before qualification, planned for an operator wallet only, to
  *           take it through graduation once.
  * "demo"  - the policy is not qualified; the plan is shown for review but signing stays off.
  */
@@ -63,7 +63,7 @@ export function validateInput(input: LaunchInput): readonly string[] {
  * Nothing here signs or sends. A blocked policy never produces a plan, so a stale draft or an
  * imported Config id cannot get around the picker. An unqualified policy produces a "demo" plan so
  * people can review exactly what would be sent, but the UI must not offer to sign it. The one
- * exception is an operator wallet on the exact AnewOneFun policy, which gets a "test" plan.
+ * exception is an operator wallet on the exact Jangivillage policy, which gets a "test" plan.
  */
 export function planLaunch(input: LaunchInput, config: ConfigRow, account?: string): PlanResult {
   const errors = [...validateInput(input)];
@@ -90,7 +90,7 @@ export function planLaunch(input: LaunchInput, config: ConfigRow, account?: stri
     mode === "live"
       ? [`Policy qualified: ${config.verdict.status === "qualified" ? config.verdict.evidence : ""}`]
       : mode === "test"
-        ? ["Operator test launch on the AnewOneFun policy. It takes the policy through graduation once before it is offered to everyone."]
+        ? ["Operator test launch on the Jangivillage policy. It takes the policy through graduation once before it is offered to everyone."]
         : [config.verdict.status === "unqualified" ? config.verdict.reason : "", "Signing is off until this policy is qualified."].filter(Boolean);
 
   return {

@@ -1,5 +1,5 @@
 /**
- * Launches made on the AnewOneFun policy, found from the factory's LaunchCreated events.
+ * Launches made on the Jangivillage policy, found from the factory's LaunchCreated events.
  *
  * The factory is permissionless, so the event's config id AND hash must both match before a
  * launch is listed. Scans are chunked for the public RPC and start after the history shipped in
@@ -38,7 +38,7 @@ export interface LaunchCreatedLog {
 
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
-/** Keep only complete V4 events for the exact AnewOneFun policy. Newest first. */
+/** Keep only complete V4 events for the exact Jangivillage policy. Newest first. */
 export function toLaunchRecords(logs: readonly LaunchCreatedLog[]): LaunchRecord[] {
   const records: LaunchRecord[] = [];
   for (const { args, blockNumber, transactionHash } of logs) {
@@ -124,7 +124,7 @@ export async function scanLaunches(client: PublicClient, fromBlock: bigint, toBl
   return toLaunchRecords(windows.flat() as unknown as LaunchCreatedLog[]);
 }
 
-/** Every AnewOneFun launch up to `toBlock`, newest first. */
+/** Every Jangivillage launch up to `toBlock`, newest first. */
 export async function findPolicyLaunches(client: PublicClient, toBlock: bigint): Promise<LaunchRecord[]> {
   const cache = loadCache();
   const covered = cache && cache.scannedTo > LAUNCH_HISTORY.scannedTo ? cache.scannedTo : LAUNCH_HISTORY.scannedTo;

@@ -2,7 +2,7 @@
   "name": "anewonefun-giwa",
   "version": "0.1.0",
   "private": true,
-  "description": "AnewOneFun on GIWA Sepolia: a token launchpad frontend built on the Ammora SDK.",
+  "description": "Jangivillage on GIWA Sepolia: a token launchpad frontend built on the Ammora SDK.",
   "type": "module",
   "engines": {
     "node": ">=22"

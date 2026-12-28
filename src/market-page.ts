@@ -1,5 +1,5 @@
 /**
- * The market page at #/market: every AnewOneFun launch as cards or a list, with tabs, search and a
+ * The market page at #/market: every Jangivillage launch as cards or a list, with tabs, search and a
  * per-browser watchlist. Reads only; each card opens the token page, where trading happens.
  */
 import type { Address, PublicClient } from "viem";
@@ -156,7 +156,7 @@ export function mountMarketPage(container: HTMLElement): () => void {
       "div",
       { class: "hero mhero" },
       h("h1", {}, "Market"),
-      h("p", {}, "Every token launched on the AnewOneFun policy. Prices are read at a confirmed block; trading opens on each token's page."),
+      h("p", {}, "Every token launched on the Jangivillage policy. Prices are read at a confirmed block; trading opens on each token's page."),
     ),
     h(
       "div",

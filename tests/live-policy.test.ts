@@ -5,11 +5,11 @@ import { planOwnPolicy, TEMPLATE } from "../src/author";
 import { ANEWONEFUN_POLICY, POLICY_DEFAULTS, REVENUE_WALLET } from "../src/anewonefun";
 
 /**
- * Checks AnewOneFun's policy on the real registry against what our planner would have sent.
+ * Checks Jangivillage's policy on the real registry against what our planner would have sent.
  *
  *   LIVE=1 npx vitest run tests/live-policy.test.ts
  */
-describe.skipIf(!process.env.LIVE)("AnewOneFun policy on GIWA Sepolia", () => {
+describe.skipIf(!process.env.LIVE)("Jangivillage policy on GIWA Sepolia", () => {
   it("is stored exactly as planned, byte for byte", async () => {
     const client = await reader();
     const block = await readBlockNumber(client);

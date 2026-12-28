@@ -174,7 +174,7 @@ export function mountTokenPage(container: HTMLElement, curve: Address): () => vo
 
   /**
    * readCurve proved the curve came from the reviewed factory, and the core check proved that
-   * factory reads the reviewed registry, so the config id alone names the AnewOneFun policy here.
+   * factory reads the reviewed registry, so the config id alone names the Jangivillage policy here.
    */
   const policyMatches = (): boolean => view?.state.configId === ANEWONEFUN_POLICY.configId;
 
@@ -281,7 +281,7 @@ export function mountTokenPage(container: HTMLElement, curve: Address): () => vo
         {},
         h("h1", {}, v.base.name, " ", h("span", { class: "sym" }, `$${v.base.symbol}`), " ", badge(s.status === CURVE_STATUS.MIGRATED ? "live" : s.status === CURVE_STATUS.READY_TO_MIGRATE ? "qualified" : "demo", statusLabel(s.status))),
         meta?.description ? h("p", { class: "sub" }, meta.description) : null,
-        policyMatches() ? null : h("p", { class: "notice" }, "This launch is not on the AnewOneFun policy. It is shown read-only."),
+        policyMatches() ? null : h("p", { class: "notice" }, "This launch is not on the Jangivillage policy. It is shown read-only."),
       ),
     );
 

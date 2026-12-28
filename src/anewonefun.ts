@@ -1,5 +1,5 @@
 /**
- * AnewOneFun's chosen launch policy settings.
+ * Jangivillage's chosen launch policy settings.
  *
  * The Config owner is the wallet that sends the creation transaction (the registry requires the
  * direct caller to be the owner). Revenue roles go to the owner wallet below.
@@ -7,7 +7,7 @@
 export const REVENUE_WALLET = "0xD4F1254C803662c46D9c21f80F4F3c15FF57e2c9";
 
 /**
- * AnewOneFun's policy as created on GIWA Sepolia from the operator panel. The owner wallet both
+ * Jangivillage's policy as created on GIWA Sepolia from the operator panel. The owner wallet both
  * signed it and receives the revenue roles. Qualified by the Noah Coin graduation (see
  * qualified.ts).
  */
@@ -27,7 +27,7 @@ export const ANEWONEFUN_POLICY = {
 export const TEST_WALLET = "0x9b03cC56924a690D849309C8530d6dAcCbCDC3f4";
 
 /**
- * Wallets that may run a test launch on the AnewOneFun policy before it is qualified. The factory
+ * Wallets that may run a test launch on the Jangivillage policy before it is qualified. The factory
  * itself is permissionless; this gate is the app's own, so the public form never offers signing on
  * a policy that has not been taken through graduation yet.
  */
@@ -39,7 +39,7 @@ export function isOperator(account: string | undefined): boolean {
   return Boolean(account) && OPERATORS.some((operator) => same(operator, account ?? ""));
 }
 
-/** True only for the exact AnewOneFun policy: same chain, registry, id and hash. */
+/** True only for the exact Jangivillage policy: same chain, registry, id and hash. */
 export function isAnewOneFunPolicy(identity: { chainId: number; registry: string; configId: bigint; configHash: string }): boolean {
   return (
     identity.chainId === ANEWONEFUN_POLICY.chainId &&
@@ -56,6 +56,6 @@ export const POLICY_DEFAULTS = {
   thresholdWeth: "1",
   /** Trading fee on the curve: 1.5%. */
   cliffFeeBps: 150,
-  /** Creator 70% / AnewOneFun 30% of the non-protocol fee. */
+  /** Creator 70% / Jangivillage 30% of the non-protocol fee. */
   creatorShareOfNonProtocolBps: 7000,
 } as const;

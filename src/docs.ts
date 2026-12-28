@@ -4,7 +4,7 @@ import { h, short } from "./dom";
 import { WETH } from "./funding";
 
 /**
- * The in-app guide. The policy figures below are the ones registered under AnewOneFun policy #177
+ * The in-app guide. The policy figures below are the ones registered under Jangivillage policy #177
  * with the hash shown on the page. A registered config cannot change, so they stay true for every
  * launch on that hash.
  */
@@ -13,9 +13,9 @@ const POLICY_FACTS: ReadonlyArray<[string, string]> = [
   ["Pays in", "WETH (wrapped test ETH)"],
   ["Graduates at", "1 WETH raised on the curve"],
   ["Trading fee on the curve", "1.5%, flat. No dynamic or decaying fee"],
-  ["Fee split", "After the Ammora protocol share: 70% to the token's creator, 30% to AnewOneFun"],
+  ["Fee split", "After the Ammora protocol share: 70% to the token's creator, 30% to Jangivillage"],
   ["Pool fee after graduation", "1%"],
-  ["Pool liquidity", "Locked forever. 62.5% of the position belongs to AnewOneFun, 37.5% to the creator"],
+  ["Pool liquidity", "Locked forever. 62.5% of the position belongs to Jangivillage, 37.5% to the creator"],
   ["Creation fee", "None. You pay gas only"],
 ];
 
@@ -50,7 +50,7 @@ export function mountDocs(container: HTMLElement): void {
       h(
         "p",
         {},
-        `AnewOneFun is a token launchpad on ${deployment.chain.name}, built on the Ammora SDK. Every token starts on a bonding curve, trades there in WETH, and graduates to a pool once the curve has raised 1 WETH.`,
+        `Jangivillage is a token launchpad on ${deployment.chain.name}, built on the Ammora SDK. Every token starts on a bonding curve, trades there in WETH, and graduates to a pool once the curve has raised 1 WETH.`,
       ),
       h("p", { class: "notice" }, "Testnet only. Test ETH and test tokens carry no value. Nothing here is financial advice."),
     ),
@@ -64,11 +64,11 @@ export function mountDocs(container: HTMLElement): void {
         ["Press ", h("strong", {}, "Preview launch plan"), ". You see the exact transaction, the policy and its hash before anything is signed."],
         "Sign in your wallet. After the transaction is confirmed, the app opens your token's page.",
       ),
-      h("p", { class: "sub" }, "Every launch here uses the AnewOneFun policy. The form reads it from the registry first and refuses to continue if its hash differs."),
+      h("p", { class: "sub" }, "Every launch here uses the Jangivillage policy. The form reads it from the registry first and refuses to continue if its hash differs."),
     ),
     section(
       "docs-policy",
-      `The AnewOneFun policy (#${ANEWONEFUN_POLICY.configId})`,
+      `The Jangivillage policy (#${ANEWONEFUN_POLICY.configId})`,
       h("p", { class: "sub" }, "Hash ", h("code", {}, ANEWONEFUN_POLICY.configHash), ". A registered policy cannot be changed."),
       facts,
     ),
